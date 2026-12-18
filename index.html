@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f4"><title>Peer tutoring</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'none'; connect-src https://huhlezdkndqtacmnshth.supabase.co; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f4"><title>Peer tutoring</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#1646c5;--line:#cecec5;--paper:#faf9f4;--gray:#545651;color-scheme:light}
@@ -131,8 +131,8 @@ button[aria-pressed=true] small{color:white}
 @media(max-width:440px){.tablewrap{margin-inline:-4vw}.choices{gap:6px}.choices button{padding:9px 12px}.wizard .actions{gap:6px}.wizard .actions button{padding-inline:14px}}
 @media(min-width:1000px) and (max-width:1160px){nav,nav.open{gap:15px}}
 </style></head>
-<body><a class="skip" href="#main">Skip to content</a><header></header><main id="main" tabindex="-1"></main><footer></footer>
-<script src="data.js"></script>
+<body><a class="skip" href="#main">Skip to content</a><header></header><main id="main" tabindex="-1"><p role="status">Loading…</p></main><footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script><script src="data.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s),main=$('main'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'), enc=encodeURIComponent;
@@ -145,13 +145,147 @@ logo:'M18 31Q12 25 2 26V9q8 0 16 7 8-7 16-7v17q-10-1-16 5V16M7 5q7 2 11 7 4-5 11
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 36 36"><path d="${icons[k]}"/></svg>`;
 const link=(url,label,c='')=>`<a href="#${esc(url)}" class="${c}">${label}</a>`, btn=(url,label,primary=true)=>link(url,label,'btn'+(primary?' primary':'')),item=(url,label)=>link(url,label+icon('right'),'item'),back=(u,l)=>link(u,'‹ '+l,'back');
 const routes=[['subjects','General subjects','book','Meet on Zoom for AP classes, SAT prep or core subjects.','$40/hr'],['schools','Your school','school','Find someone who took your class with your teacher.','$60/hr'],['projects','Projects and companies','group','Organize tutors, students and sessions in one shared schedule.','Join or create a project']];
-const subjects=Object.values(catalog).flat(),key=location.protocol==='file:'?'local-tutoring-1':'tutoring-prototype:1',uid=()=>crypto.randomUUID();
-let db=structuredClone(initialData),memory=false,flash='',page,arg,mode,extra,dirty=false;
-try{const stored=JSON.parse(localStorage.getItem(key));if(stored?.seed===JSON.stringify(initialData))db=stored.db}catch{memory=true}
-const {people,schools,projects}=db,person=id=>people.find(p=>p.id===id),school=id=>schools.find(s=>s.id===id),schoolLabel=s=>[s.name,s.city,s.state].filter(Boolean).join(', '),norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
-function save(url,msg){try{localStorage.setItem(key,JSON.stringify({seed:JSON.stringify(initialData),db}))}catch{memory=true}
-dirty=false;flash=msg+(memory?' Storage unavailable. Changes last until reload.':'');if(location.hash==='#'+url)render();else location.hash=url}
-const privacy='Local demo only. Sign-in has no password or privacy controls. Anyone using this browser can see saved data. Use test details only.';
+const subjects=Object.values(catalog).flat();
+const site='https://000aar0n.github.io/tutoring-prototype/';
+const recovering=location.hash.includes('type=recovery');
+if(!window.supabase)main.innerHTML='<p role="alert">Unable to load sign-in. Check your internet connection and reload.</p>';
+const api=window.supabase.createClient('https://huhlezdkndqtacmnshth.supabase.co','sb_publishable_6DjEJjzRY62_BBsjPDmoXQ_sRObT7LD',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const teamNote='During testing, confirmation and reset emails can only go to Supabase project team members.';
+const privacy='Tutor profiles and weekly hours are public while active. Keep contact details out of public fields.';
+const schools=[],people=[],projects=[],person=id=>people.find(p=>p.id===id),school=id=>schools.find(s=>s.id===id),schoolLabel=s=>[s?.name,s?.city,s?.state].filter(Boolean).join(', '),norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
+let current=null,account=null,authUser=null,requests=[],waitlists=[],logs=[],draft,step,storageName,flash='',page,arg,mode,extra,dirty=false;
+const drafts=new Map();
+let draftTimer,draftQueue=Promise.resolve();
+function me(){return person(current)?.tutor?person(current):null}
+async function result(call){const {data,error}=await call;if(error)throw error;return data}
+const rpc=(name,args)=>result(api.rpc(name,args));
+const rows=(table,fields='*')=>result(api.from(table).select(fields));
+function tell(error){
+ const message=error?.message||'Please try again.';
+ if(error?.code==='23505')return 'That record already exists.';
+ if(/email.*not authorized|rate limit|sending confirmation/i.test(message))return 'Email delivery is unavailable for this address. Please try again later.';
+ if(error?.code==='42501')return 'Your account does not have access to that action.';
+ return message
+}
+function go(to,message=''){dirty=false;flash=message;history.replaceState(null,'','#'+to);render()}
+async function guard(el,task){
+ if(el?.dataset.busy)return;
+ if(el){el.dataset.busy='1';el.disabled=true;el.setAttribute('aria-busy','true')}
+ try{await task()}catch(error){
+ let box=$('#problem')||$('#failure');
+ if(box){box.textContent=tell(error);box.focus()}else main.innerHTML='<p role="alert">'+esc(tell(error))+'</p>'+link('home','Go home')
+ }finally{if(el){delete el.dataset.busy;el.disabled=false;el.removeAttribute('aria-busy')}}
+}
+async function sync(){
+ const session=(await result(api.auth.getSession())).session;
+ const user=session?.user||null;
+ if(current!==user?.id){drafts.clear();clearTimeout(draftTimer)}
+ authUser=user;current=user?.id||null;
+ account=null;requests=[];waitlists=[];logs=[];projects.length=0;
+ if(user){
+ account=await result(api.from('profiles').select('*').eq('id',current).maybeSingle());
+ if(!account){
+ const m=user.user_metadata||{},role=['parent','tutor','student','project_admin'].includes(m.role)?m.role:'student';
+ account=await result(api.from('profiles').insert({name:String(m.name||'Member').slice(0,100),role}).select().single())
+ }
+ }
+ const [ss,tt]=await Promise.all([rows('schools'),rows('tutors','*, tutor_subjects(*), school_classes(*), availability(*)')]);
+ schools.splice(0,schools.length,...ss);
+ people.splice(0,people.length,...tt.map(t=>({id:t.id,name:t.display_name,tutor:{grade:t.grade,schoolId:t.school_id,bio:t.bio,paused:t.paused,plan:t.plan,timezone:t.timezone,
+ subjects:t.tutor_subjects.map(x=>({subject:x.subject,scoreOrGrade:x.score,teacher:t.school_classes.find(c=>c.class_name===x.subject)?.teacher||''})),
+ schoolClasses:t.school_classes.map(x=>({className:x.class_name,teacher:x.teacher,grade:x.grade})),
+ slots:t.availability.map(x=>slot(x.weekday,x.start_hour)),hoursPerWeek:t.availability.length}})));
+ if(!current)return;
+ const [ps,names,rr,ww,ll]=await Promise.all([rows('projects','id,name,organization,owner_id,project_members(*),sessions(*,session_students(*))'),rpc('member_names'),rows('session_requests'),rows('waitlists'),rows('service_hours')]);
+ requests=rr;waitlists=ww;logs=ll;
+ for(const n of names)if(!person(n.person_id))people.push({id:n.person_id,name:n.display_name});
+ for(const p of ps){
+ const admin=p.owner_id===current||p.project_members.some(m=>m.person_id===current&&m.role==='admin');
+ projects.push({id:p.id,name:p.name,organization:p.organization,admin,code:admin?await rpc('invite',{pid:p.id}):null,
+ members:p.project_members.map(m=>({personId:m.person_id,role:m.role})),
+ sessions:p.sessions.map(s=>{let d=new Date(s.starts_at);return {date:dateKey(d),time:d.toTimeString().slice(0,5),subject:s.subject,tutorId:s.tutor_id,place:s.place,studentIds:s.session_students.map(x=>x.student_id)}})})
+ }
+}
+function saveDraft(){
+ if(!current)return;
+ drafts.set(storageName,draft);clearTimeout(draftTimer);
+ const owner=current,payload=structuredClone(draft);
+ delete payload.email;delete payload.password;
+ draftTimer=setTimeout(()=>{draftQueue=draftQueue.then(async()=>{
+ if(current!==owner)return;
+ await result(api.from('profiles').update({draft:{key:storageName,value:payload}}).eq('id',owner));
+ if($('#draftStatus'))$('#draftStatus').textContent='Draft saved to your account.'
+ }).catch(()=>{if($('#draftStatus'))$('#draftStatus').textContent='Couldn’t save the draft. Keep this tab open.'})},300)
+}
+function password(newPassword=true){return `<label>Password<input type="password" name="password" required minlength="8" autocomplete="${newPassword?'new-password':'current-password'}"><small>At least 8 characters. Use a unique password.</small></label>`}
+const roles=[['student','Student'],['parent','Parent'],['project_admin','Project admin'],['tutor','Tutor']];
+function tutorNav(){return current?link('account','My account')+link('signout','Sign out'):link('apply','Become a tutor')+link('signin','Sign in')}
+function signInView(){
+ const email=field('email','Email','email');
+ if(page==='forgot')return head('Reset your password',teamNote)+form(email,'Send reset link')+link('signin','Back to sign in','link');
+ if(page==='reset'&&current)return head('Choose a new password')+form(password(),'Update password');
+ if(page==='register')return head('Create an account',teamNote)+form(field('name','Name')+email+password()+field('role','I’m a',roles),'Create account')+link('apply','Sign up as a tutor','link');
+ if(page==='confirm')return head('Check your email','Follow the confirmation link to activate your account. Then sign in to continue.')+btn('signin','Sign in');
+ return head('Sign in',teamNote)+form(email+password(false),'Sign in')+'<div class="actions">'+link('forgot','Forgot password?','link')+link('register','Create an account','link')+link('apply','Become a tutor','link')+'</div>'
+}
+async function register(d){
+ const data=await result(api.auth.signUp({email:d.email.trim(),password:d.password,options:{emailRedirectTo:site,data:{name:d.name.trim(),role:d.role,school:d.school||'',grade:d.grade||''}}}));
+ if(!data.session){go('confirm');return false}
+ await sync();return true
+}
+function accountView(){
+ return head(account.name,esc(authUser.email))+'<div class="actions">'+(me()?btn('profile/'+current,'My tutor profile'):btn('apply','Become a tutor'))+btn('projects','Projects',false)+btn('settings','Account details',false)+link('signout','Sign out','link')+'</div>'+
+ '<section><h2>Session requests</h2>'+ (requests.map(r=>'<article><b>'+esc(r.subject)+'</b> · '+(r.requester_id===current?'Sent':'Received')+'<p>'+esc(r.preference||describe(slot(r.weekday,r.start_hour)))+'</p>'+(r.free?'Service hours':'Paid')+'</article>').join('')||'<p>No requests yet.</p>')+'</section>'+
+ '<section><h2>Waitlists</h2>'+(waitlists.map(w=>'<article>'+esc(schoolLabel(school(w.school_id)))+' · '+esc(w.subject)+'</article>').join('')||'<p>No waitlist entries.</p>')+'</section>'+
+ '<section><h2>Service hours</h2>'+logs.map(l=>'<article>'+esc(l.service_date)+' · '+l.minutes+' minutes · '+(l.verified?'Verified':'Self-reported')+'</article>').join('')+btn('hours','Log service time',false)+'</section>'
+}
+async function submitForm(e){
+ e.preventDefault();const f=e.target;
+ if(!f.reportValidity())return;
+ const fd=new FormData(f),d=Object.fromEntries([...fd].map(([k,v])=>[k,k==='password'?v:v.trim()]));
+ await guard(f.querySelector('button.primary'),async()=>{
+ let dest='account',message='Saved.';
+ if(page==='forgot'){await result(api.auth.resetPasswordForEmail(d.email,{redirectTo:site}));return go('signin','If an account exists, check your email for the reset link.')}
+ if(page==='reset'&&current){await result(api.auth.updateUser({password:d.password}));message='Password updated.'}
+ else if(page==='register'){if(!await register(d))return;dest=d.role==='tutor'?'apply':'account';message='Account created.'}
+ else if(!current){await result(api.auth.signInWithPassword({email:d.email,password:d.password}));await sync();return go(account.role==='tutor'&&!me()?'apply':'account','Signed in.')}
+ else if(page==='settings'){await result(api.from('profiles').update({name:d.name,role:d.role}).eq('id',current))}
+ else if(page==='hours'){await result(api.from('service_hours').insert({minutes:+d.minutes,service_date:d.day}));message='Time logged as self-reported.'}
+ else if(page==='create'){dest='project/'+await rpc('start_project',{title:d.project,org:d.organization});message='Project created.'}
+ else if(page==='join'){dest='project/'+await rpc('join_group',{code:d.code,member_role:d.role});message='Project joined.'}
+ else if(page==='manage'){await result(api.from('projects').update({name:d.project,organization:d.organization}).eq('id',arg).select('id').single());dest='project/'+arg}
+ else if(page==='session'){
+ const when=new Date(d.date+'T'+d.time);
+ await rpc('schedule_session',{pid:arg,topic:d.subject,starts:when.toISOString(),location_name:d.place,tutor:d.tutor,students:fd.getAll('students')});
+ dest='project/'+arg+'/week/'+d.date;message='Session scheduled.'
+ }else if(page==='request'){
+ let sid=null;
+ if(extra&&arg==='school')sid=person(extra).tutor.schoolId;
+ else if(d.track==='school')sid=schools.find(s=>norm(schoolLabel(s))===norm(d.school))?.id||await rpc('find_school',{label:d.school});
+ if(sid&&school(sid)?.status!=='live'){
+ await result(api.from('waitlists').insert({school_id:sid,subject:d.subject,preference:extra?describe(d.when):d.when}));message='You’re on the waitlist.'
+ }else{
+ let [day,hour]=extra?d.when.split('-').map(Number):[null,null];
+ await result(api.from('session_requests').insert({tutor_id:extra||null,subject:d.subject,school_id:sid,teacher:d.teacher||null,free:d.rate==='Free service session',weekday:day,start_hour:hour,preference:extra?null:d.when}));message='Request saved. A booking is not confirmed yet.'
+ }
+ }else return;
+ await sync();go(dest,message)
+ })
+}
+async function start(){
+ try{
+ await sync();
+ if(recovering)history.replaceState(null,'','#reset');
+ else if(location.hash.includes('error_description=')){flash='This email link has expired. Request a new link.';history.replaceState(null,'','#forgot')}
+ else if(current&&!location.hash)history.replaceState(null,'',account.role==='tutor'&&!me()?'#apply':'#account');
+ render();
+ api.auth.onAuthStateChange((event,session)=>{
+ if(event==='SIGNED_OUT'&&current){current=null;history.replaceState(null,'','#home');location.reload()}
+ if(event==='SIGNED_IN'&&current&&session.user.id!==current)location.reload()
+ })
+ }catch(e){main.innerHTML=empty('Connection unavailable',esc(tell(e)),'<button id="retry">Retry</button>');$('#retry').onclick=()=>location.reload()}
+}
+
 function home(){return `<div class="hero"><div><h1>Your tutor had<br>your teacher.</h1><p class="lead">Learn from a student one or two years ahead of you. Meet online for any subject or find a tutor at your school.</p><div class="actions">${btn('schools','Find my school')}${btn('subjects','Browse subjects',false)}</div></div><img src="study.webp" width="1400" height="1037" fetchpriority="high" alt="Two students working through a math problem together"></div>
 <div class="grid">${routes.map(([u,l,i,d,c])=>link(u,`<div class="row">${icon(i)}${icon('arrow')}</div><h2>${l}</h2><p>${d}</p><b class="blue">${c}</b>`,'route')).join('')}</div>
 <div class="band row"><div><h2>Need a free session?</h2>Some tutors give their time for community service.</div>${btn('service','How free sessions work',false)}</div>`}
@@ -173,54 +307,56 @@ let r='request/'+(local?'school':'general')+'/'+enc(label);
 let cards=people.map(({id,name,tutor:t})=>{if(!t||t.paused||!matchesTime(t))return '';
 let match=t.subjects.find(x=>x.subject===arg);
 if(local?t.schoolId!==arg||!t.schoolClasses.length:!match)return '';
-return `<article><h2>${link('profile/'+enc(id),esc(name),'link')}</h2>${esc(school(t.schoolId)?.name)} · Grade ${esc(t.grade)} · ${esc(summarize(t.slots)||t.hoursPerWeek+' hr/week')}<p>${local?t.schoolClasses.map(x=>[x.className,x.teacher,x.grade].map(esc).join(' · ')).join('<br>'):esc(arg+' · '+match.scoreOrGrade)}</p><p>${esc(t.bio)}</p><p>${esc(payment(t)==='Both'?'Paid or service hours':payment(t))}</p>${t.slots?.length?btn(r+'/'+enc(id),'Request this tutor'):btn('profile/'+enc(id),'View profile')}</article>`}).join('');
+return `<article><h2>${link('profile/'+enc(id),esc(name),'link')}</h2>${esc(school(t.schoolId)?.name)} · Grade ${esc(t.grade)} · ${esc(summarize(t.slots)||t.hoursPerWeek+' hr/week')} (${esc(t.timezone)})<p>${local?t.schoolClasses.map(x=>[x.className,x.teacher,x.grade].map(esc).join(' · ')).join('<br>'):esc(arg+' · '+match.scoreOrGrade)}</p><p>${esc(t.bio)}</p><p>${esc(payment(t)==='Both'?'Paid or service hours':payment(t))}</p>${t.slots?.length?btn(r+'/'+enc(id),'Request this tutor'):btn('profile/'+enc(id),'View profile')}</article>`}).join('');
 return top+filterBar()+(cards||empty(mode||extra?'No tutors at that time.':'No tutors listed yet.','You can still request a session or apply to teach.',btn(r,'Request a session')+btn('apply/'+(local?enc(label):''),'Become a tutor',false)))}
 
 const field=(n,l,t='text',v='',optional=false,hint='')=>{
 let attrs=`name="${n}" ${optional?'':'required'} aria-describedby="err-${n}"`;
 let control=Array.isArray(t)?`<select ${attrs}>${t.map(x=>{let [id,label]=Array.isArray(x)?x:[x,x];return `<option value="${esc(id)}" ${id===v?'selected':''}>${esc(label)}</option>`}).join('')}</select>`:t==='area'?`<textarea ${attrs}>${esc(v)}</textarea>`:`<input ${attrs} type="${t}" autocomplete="${['email','name'].includes(n)?n:'off'}" ${t==='email'||n==='code'?'spellcheck="false"':''} ${t==='number'?'min="1" max="168" inputmode="numeric"':''} value="${esc(v)}">`;
 return `<label>${l}${hint?`<small>${hint}</small>`:''}${control}<small id="err-${n}" class="error" aria-live="polite"></small></label>`};
-const pair=(a,b)=>`<div class="pair">${a+b}</div>`,identity=pair(field('name','Name'),field('email','Email','email')),schoolField=(v='')=>field('school','School and city','text',v),localNotice=`<p class="note">${privacy}</p>`;
-const form=(fields,action,preview=false)=>`<form novalidate>${preview?'<p class="notice">Practice form only. Nothing is sent or stored. Use test details.</p>':localNotice}${fields}<button class="primary">${action}</button></form>`;
+const pair=(a,b)=>`<div class="pair">${a+b}</div>`,identity='',localNotice=`<p class="note">${privacy} Use a first name or alias for your public profile.</p>`;
+const form=(fields,action)=>`<form method="post">${fields}<button class="primary">${action}</button></form>`;
 function request(){
 if(extra)return tutorRequest(person(extra));
 let local=arg==='school',target=person(extra),options=[['general','General subjects ($40/hr)'],['school','Your school ($60/hr)']];
-return head('Request a session',target?'Preferred tutor: '+esc(target.name):'Choose a subject or ask for a class at your school.')+form(identity+field('track','Tutoring',options,arg)+`<div id="local" ${local?'':'hidden'}>${field('school','School and city','text',local?mode:'',true,'Schools that aren’t live go on the waitlist.')}${field('teacher','Teacher (optional)','text','',true)}</div>`+field('subject','Subject or class','text',local?'':mode)+field('when','When are you free?')+field('rate','Session type',['Paid','Free service session'],arg==='free'?'Free service session':'Paid'),'Preview request',true)}
-const serviceChoice=field('service','Open to free service sessions?',['No','Yes']);
-function admin(){return head('Admin','Manage the directory on this browser.')+localNotice+item('add-school','Add a school')+item('add-tutor','Add a tutor')+item('create','Create a project')+people.filter(x=>x.tutor).map(x=>item('profile/'+enc(x.id),'Tutor profile: '+esc(x.name))).join('')+`<section><h2>Local data</h2><p>${schools.length} schools, ${people.length} people, ${projects.length} projects. Browser changes stay here until you replace the starting data. Export first to keep your changes. The file includes emails and invite codes.</p><button id="export">Download data.js</button></section>`}
-function addTutor(){return back('admin','Admin')+head('Add a tutor')+(!schools.length?empty('Start with a school','Add the tutor’s school first. It can be on the waitlist.',btn('add-school','Add a school')):form(identity+field('schoolId','School',schools.map(s=>[s.id,schoolLabel(s)]))+pair(field('grade','Current grade'),field('hours','Hours per week','number'))+field('subjects','General subjects (optional)','area','',true,'One per line: subject | grade or score. Use the exact catalog name.')+`<details><summary>Catalog names</summary><p>${subjects.join(', ')}</p></details><br>`+field('classes','School classes (optional)','area','',true,'One per line: class | teacher | grade. Include a general subject or a school class.')+serviceChoice+field('bio','Short bio','area'),'Save tutor'))}
-function projectList(){return head('Projects and companies','Run a tutoring group for a club, nonprofit or company.')+`<div class="actions">${btn('create','Create a project')}${btn('join','Join with a code',false)}</div>`+(projects.length?projects.map(p=>item('project/'+enc(p.id),`<span>${esc(p.name)}<small>${esc(p.organization)}</small></span>`)).join(''):empty('No projects here yet.','Create a project to get an invite code. Codes work only with projects saved in this browser.',''))}
+return head('Request a session',target?'Preferred tutor: '+esc(target.name):'Choose a subject or ask for a class at your school.')+form(identity+field('track','Tutoring',options,arg)+`<div id="local" ${local?'':'hidden'}>${field('school','School and city','text',local?mode:'',true,'Schools that aren’t live go on the waitlist.')}${field('teacher','Teacher (optional)','text','',true)}</div>`+field('subject','Subject or class','text',local?'':mode)+field('when','When are you free?')+field('rate','Session type',['Paid','Free service session'],arg==='free'?'Free service session':'Paid'),'Send request',true)}
+function projectList(){return head('Projects and companies','Run a tutoring group for a club, nonprofit or company.')+`<div class="actions">${btn('create','Create a project')}${btn('join','Join with a code',false)}</div>`+(projects.length?projects.map(p=>item('project/'+enc(p.id),`<span>${esc(p.name)}<small>${esc(p.organization)}</small></span>`)).join(''):empty('No projects here yet.','Create a project to get an invite code. Share the code with people you want to invite.',''))}
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),shift=(d,i)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+i,12),fmt=d=>d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}),who=id=>esc(person(id)?.name);
 function project(p){
-if(!p)return missing();
-let base='project/'+enc(p.id),members=p.members.map(m=>[m.personId,person(m.personId).name+' ('+m.role+')']),list=mode==='list',day=new Date(extra+'T12:00');if(isNaN(day))day=new Date();
+if(!p||page==='session'&&!p.admin)return missing();
+let base='project/'+enc(p.id),members=p.members.map(m=>[m.personId,(person(m.personId)?.name||'Member')+' ('+m.role+')']),list=mode==='list',day=new Date(extra+'T12:00');if(isNaN(day))day=new Date();
 let start=shift(day,-((day.getDay()+6)%7)),week=i=>base+'/week/'+dateKey(shift(start,i*7));
-if(page==='session')return back(base,'Project')+head('Add a session')+(members.length<2?empty('Add another member first.','A session needs a tutor and at least one student.',btn('member/'+enc(arg),'Add member')):form(pair(field('date','Date','date'),field('time','Local time','time'))+field('subject','Subject')+field('tutor','Tutor',members)+field('students','Students',members.slice(1), '',false,'Select one or more students.')+field('place','Zoom link or location'),'Save session'));
+if(page==='session')return back(base,'Project')+head('Add a session')+(members.length<2?empty('Add another member first.','A session needs a tutor and at least one student.',btn(base,'View invite code')):form(pair(field('date','Date','date'),field('time','Local time','time'))+field('subject','Subject')+field('tutor','Tutor',members)+field('students','Students',members.slice(1), '',false,'Select one or more students.')+field('place','Zoom link or location'),'Save session'));
 let sessions=[...p.sessions].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 function entry(s){let d=new Date(s.date+'T'+s.time);return `<div class="session"><b>${list?d.toLocaleDateString()+' ':''}${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b><br>${esc(s.subject)}<br>Tutor: ${who(s.tutorId)}<br>Students: ${s.studentIds.map(who).join(', ')}<br>${/^https:\/\//i.test(s.place)?`<a class="link" href="${esc(s.place)}" rel="noreferrer" target="_blank">Open meeting</a>`:esc(s.place)}</div>`}
-return back('projects','Projects and companies')+head(p.name,esc(p.organization))+`<div class="row"><span>Invite code <b translate="no">${esc(p.code)}</b></span>${btn('session/'+enc(arg),'Add a session')}</div><p class="note">${privacy} Schedules don’t sync across devices.</p>
-<section><div class="row"><h2>Schedule</h2><div class="actions">${btn(week(0),'Week',!list)}${btn(base+'/list','List',list)}</div></div>${list?sessions.map(entry).join('')||'<p>No sessions scheduled.</p>':`<div class="row">${link(week(-1),'‹ Previous','link')}<b>${start.getFullYear()}</b>${link(week(1),'Next ›','link')}</div><div class="week">${Array.from({length:7},(_,i)=>{let d=shift(start,i);return `<div class="day"><b>${fmt(d)}</b>${sessions.filter(s=>s.date===dateKey(d)).map(entry).join('')||'<small>No sessions</small>'}</div>`}).join('')}</div>`}</section><section><div class="row"><h2>Members</h2>${btn('member/'+enc(arg),'Add member',false)}</div>${p.members.map(m=>`<article class="row">${who(m.personId)}<span>${esc(m.role)}</span></article>`).join('')}</section>`}
+return back('projects','Projects and companies')+head(p.name,esc(p.organization))+`${p.admin?`<div class="row"><span>Invite code <b translate="no">${esc(p.code)}</b></span>${btn('session/'+enc(arg),'Add a session')}</div>`:''}<p>Times are shown in your time zone.</p>
+<section><div class="row"><h2>Schedule</h2><div class="actions">${btn(week(0),'Week',!list)}${btn(base+'/list','List',list)}</div></div>${list?sessions.map(entry).join('')||'<p>No sessions scheduled.</p>':`<div class="row">${link(week(-1),'‹ Previous','link')}<b>${start.getFullYear()}</b>${link(week(1),'Next ›','link')}</div><div class="week">${Array.from({length:7},(_,i)=>{let d=shift(start,i);return `<div class="day"><b>${fmt(d)}</b>${sessions.filter(s=>s.date===dateKey(d)).map(entry).join('')||'<small>No sessions</small>'}</div>`}).join('')}</div>`}</section><section><div class="row"><h2>Members</h2>${p.admin?btn('manage/'+enc(arg),'Edit project',false):''}</div>${p.members.map(m=>`<article class="row">${who(m.personId)}<span>${esc(m.role)}</span></article>`).join('')}</section>`}
 const rules=['Work through problems together. Tutors can explain a method or review an attempt. Students do their own homework.','No test answers, impersonation or graded work done for someone else.','Keep personal details out of public profiles. Arrange in-person sessions in a supervised space.','For each session, choose pay or service hours. The same hour can’t count as both.'];
 function info(){
-if(page==='service')return head('Free sessions','If paying isn’t an option, choose a free service session on your request.')+`<p>Tutors decide session by session whether to take pay or volunteer. Availability depends on who opts in.</p><p>When the service launches, it will log and verify volunteer hours. Schools and nonprofits decide which hours they accept. This preview doesn’t verify hours.</p>`+btn('request/free','Request a free session');
+if(page==='service')return head('Free sessions','If paying isn’t an option, choose a free service session on your request.')+`<p>Tutors decide session by session whether to take pay or volunteer. Availability depends on who opts in.</p><p>Log time in My account. Entries are self-reported. Schools and nonprofits decide which hours they accept.</p>`+btn('request/free','Request a free session');
 if(page==='rules')return head('Tutoring rules')+rules.map(r=>`<article>${r}</article>`).join('');
-return head('FAQ')+[['Who teaches?','Students one or two years ahead of you who took the subject or class.'],['How much does it cost?','General subjects cost $40/hr on Zoom. School sessions cost $60/hr on Zoom or in person. Tutors keep $32 and $48 respectively.'],['What if my school isn’t listed?','Enter your school on a school request to preview joining the waitlist. You can still browse general subjects.'],['Can I get help for free?','Yes, when a tutor volunteers. Choose a free service session on the request form.'],['What is a project?','A group of tutors and students with a facilitator and a schedule. Create one or use its invite code in the same browser.'],['Is my information private?',privacy+' Requests are previews. Tutor profiles, admin and project records stay in browser storage. No booking or payment happens.']].map(([q,a],i)=>`<details id="q${i}" ${arg===String(i)?'open':''}><summary>${q}</summary><p>${a}</p></details>`).join('')}
+return head('FAQ')+[['Who teaches?','Students one or two years ahead of you who took the subject or class.'],['How much does it cost?','General subjects cost $40/hr on Zoom. School sessions cost $60/hr on Zoom or in person. Tutors keep $32 and $48 respectively.'],['What if my school isn’t listed?','Enter your school on a school request to preview joining the waitlist. You can still browse general subjects.'],['Can I get help for free?','Yes, when a tutor volunteers. Choose a free service session on the request form.'],['What is a project?','A group of tutors and students with a facilitator and a schedule. Create one or use its invite code after signing in.'],['Is my information private?',privacy+' Project members can see their group schedule. Session requests do not confirm bookings or take payment.']].map(([q,a],i)=>`<details id="q${i}" ${arg===String(i)?'open':''}><summary>${q}</summary><p>${a}</p></details>`).join('')}
 function missing(){return empty('Page unavailable','Check the address or return to the directory.',btn('home','Go home'))}
 function view(){
 let p=page==='join'?null:projects.find(p=>p.id===arg);if(page==='member'&&!p)return missing();
+if(current&&['signin','register','confirm'].includes(page))return accountView();
+if(!current&&['account','settings','edit','projects','project','join','create','manage','session','hours','request','reset'].includes(page))return signInView();
 switch(page){
+case 'account':return accountView();
+case 'hours':return head('Log service time','Self-reported hours are not verified by a school or nonprofit.')+form(field('day','Date','date')+field('minutes','Minutes','number').replace('max="168"','max="1440"'),'Log time');
+case 'settings':return head('Account details')+form(field('name','Name','text',account.name)+field('role','Main role',roles,account.role),'Save changes')+link('forgot','Reset password','link');
+case 'manage':return p?.admin?head('Edit project')+form(field('project','Project name','text',p.name)+field('organization','Organization','text',p.organization),'Save project'):missing();
+case 'confirm':case 'forgot':case 'register':case 'reset':return signInView();
+
 case 'home':return home();
 case 'schools':case 'subjects':return browse();
 case 'school':case 'subject':return roster();
 case 'request':return request();
 case 'signin':case 'signout':return signInView();case 'edit':case 'apply':return apply();case 'profile':return profile();
-case 'admin':return admin();
-case 'add-school':return back('admin','Admin')+head('Add a school')+form(field('name','School name')+pair(field('city','City'),field('state','State'))+field('status','Status',['waitlist','live']),'Save school');
-case 'add-tutor':return addTutor();
 case 'projects':return projectList();
 case 'project':case 'session':return project(p);
-case 'create':return back('projects','Projects')+head('Create a project')+form(field('project','Project name')+field('organization','Organization')+'<h2>Facilitator</h2>'+projectIdentity(),'Create project');
-case 'member':case 'join':return back('projects','Projects')+head(p?'Add a member':'Join a project',p?esc(p.name):'Use a code from a project saved in this browser.')+form((p?'':field('code','Invite code'))+(p?identity:projectIdentity())+field('role','Role',['Student','Tutor','Coordinator']),p?'Add member':'Join project');
+case 'create':return back('projects','Projects')+head('Create a project','You’ll be the project admin.')+form(field('project','Project name')+field('organization','Organization'),'Create project');
+case 'join':return back('projects','Projects')+head('Join a project')+form(field('code','Invite code')+field('role','Role',roles.filter(([r])=>r!=='project_admin')),'Join project');
 case 'faq':case 'rules':case 'service':return info();
 default:return missing()}}
 
@@ -229,56 +365,20 @@ function render(){
 dirty=false;
 $('header').innerHTML=`<a translate="no" class="logo" aria-label="Home" href="#home">${icon('logo')}${esc(BUSINESS_NAME)}</a><nav id="nav">${routes.map(([u,l])=>link(u,l,page===u?'on':'')).join('')}${tutorNav()}</nav>${btn('request','Request a session')}<button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu">${icon('menu')}</button>`;
 $('#menu').onclick=e=>e.currentTarget.setAttribute('aria-expanded',$('nav').classList.toggle('open'));
-$('footer').innerHTML=link('home','Home')+link('service','Free sessions')+tutorNav()+link('rules','Rules')+link('faq','FAQ')+link('admin','Admin')+`<small>${privacy}</small>`;
+$('footer').innerHTML=link('home','Home')+link('service','Free sessions')+tutorNav()+link('rules','Rules')+link('faq','FAQ')+link('account','My account')+`<small>${privacy}</small>`;
 main.className=['home','subjects','project'].includes(page)?'':'narrow';
-main.innerHTML=(flash?`<div class="notice" role="status">${esc(flash)}</div>`:'')+view();flash='';
+main.innerHTML='<div id="failure" class="error" role="alert" tabindex="-1"></div>'+(flash?`<div class="notice" role="status">${esc(flash)}</div>`:'')+view();flash='';
 document.title=[$('h1')?.innerText.replaceAll('\n',' '),BUSINESS_NAME].filter(Boolean).join(' | ');
 if($('#search'))$('#search').oninput=e=>{let q=e.target.value;$('#results').innerHTML=directory(q);history.replaceState(null,'','#'+page+'/'+enc(q))};
-if($('#export'))$('#export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['const BUSINESS_NAME = '+JSON.stringify(BUSINESS_NAME)+';\nconst catalog = '+JSON.stringify(catalog,null,2)+';\nconst initialData = '+JSON.stringify(db,null,2)+';']));a.download='data.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 let f=$('form');
 if(f&&f.id!=='wizard'){
 f.onsubmit=submitForm;
-f.oninput=e=>{dirty=true;e.target.removeAttribute('aria-invalid');$('#err-'+e.target.name).textContent=''};
+f.oninput=e=>{dirty=true;e.target.removeAttribute('aria-invalid');if($('#err-'+e.target.name))$('#err-'+e.target.name).textContent=''};
 if(f.elements.track){let sync=()=>{let local=f.elements.track.value==='school';$('#local').hidden=!local;f.elements.school.required=local};sync();f.elements.track.onchange=sync}
 if(f.elements.students){let st=f.elements.students;st.multiple=true;st.size=4;f.elements.tutor.onchange=()=>{st.replaceChildren(...[...f.elements.tutor.options].filter(o=>o.value!==f.elements.tutor.value).map(o=>o.cloneNode(true)))}}
 }
 if(page==='faq')document.querySelectorAll('details').forEach((d,i)=>d.ontoggle=()=>{if(!d.isConnected||!/^#faq(?:\/|$)/.test(location.hash))return;if(d.open){document.querySelectorAll('details').forEach(x=>{if(x!==d)x.open=false});history.replaceState(null,'','#faq/'+i)}else if(location.hash==='#faq/'+i)history.replaceState(null,'','#faq')});
 wireTutors();main.focus({preventScroll:true});scrollTo(0,0)}
-function submitForm(e){
-e.preventDefault();let f=e.target,d=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,v.trim()]));
-let first;
-function fail(n,msg){let el=f.elements[n];el.setAttribute('aria-invalid','true');$('#err-'+n).textContent=msg;if(!first){first=el;el.focus()}}
-for(let el of f.elements)if(el.name){$('#err-'+el.name).textContent='';el.removeAttribute('aria-invalid');if(el.required&&!d[el.name])fail(el.name,el.tagName==='SELECT'?'Choose an option.':'Fill in this field.');else if(!el.validity.valid)fail(el.name,el.type==='email'?'Enter an email with @ and a domain.':'Enter a whole number from 1 to 168.')}
-if(first)return;
-if(page==='request'){
-if(extra)d.when=describe(d.when);
-let waiting=(extra&&arg==='school'&&school(person(extra).tutor.schoolId)?.status!=='live')||d.track==='school'&&!schools.some(s=>s.status==='live'&&[schoolLabel(s),s.name].map(norm).includes(norm(d.school)));
-dirty=false;f.outerHTML=`<div class="empty" role="status" tabindex="-1"><h2>${waiting?'Waitlist request':'Session request'} ready</h2><p>${esc(d.subject||d.school)} · ${esc(d.when)}${d.rate?' · '+esc(d.rate):''}</p>Preview complete. Nothing was saved, sent or booked.<br>${link('home','Return home','link')}</div>`;$('.empty').focus();return}
-if(page==='add-school'){
-if(schools.some(s=>norm(schoolLabel(s))===norm(schoolLabel(d))))return fail('name','This school is already listed.');
-let id=uid();schools.push({id,...d});return save('school/'+id,'School saved locally.')}
-let p=projects.find(x=>x.id===arg);
-if(page==='session'){
-if(/:\/\//.test(d.place)&&!/^https:\/\/[^\s/]+/i.test(d.place))return fail('place','Use an https link or a room name.');
-p.sessions.push({date:d.date,time:d.time,subject:d.subject,tutorId:d.tutor,studentIds:new FormData(f).getAll('students'),place:d.place});return save('project/'+enc(p.id)+'/week/'+d.date,'Session saved locally.')}
-if(me()&&['create','join'].includes(page)){d.name=me().name;d.email=me().email}let email=norm(d.email),existing=people.find(x=>norm(x.email)===email),user=existing||{id:uid(),name:d.name,email};
-if(existing&&norm(user.name)!==norm(d.name))return fail('email','This email belongs to a different name. Check both fields.');
-if(page==='add-tutor'){
-if(user.tutor)return fail('email','This tutor is already listed.');
-let parse=s=>s?s.split(/\r?\n/).map(row=>row.split('|').map(x=>x.trim())):[];
-let a=parse(d.subjects),b=parse(d.classes);
-if(!a.length&&!b.length)return fail('subjects','Enter a subject or school class.');
-if(a.some(row=>row.length!==2||!subjects.includes(row[0])||!row[1]))return fail('subjects','Enter each exact catalog name followed by | and a grade or score.');
-if(b.some(row=>row.length!==3||row.includes('')))return fail('classes','Use class | teacher | grade on each line.');
-user.tutor={grade:d.grade,schoolId:d.schoolId,hoursPerWeek:+d.hours,takesServiceSessions:d.service==='Yes',bio:d.bio,subjects:a.map(([subject,scoreOrGrade])=>({subject,scoreOrGrade})),schoolClasses:b.map(([className,teacher,grade])=>({className,teacher,grade}))};
-if(!existing)people.push(user);return save('admin','Tutor saved locally.')}
-if(page==='create'){
-if(projects.some(x=>norm(x.name)===norm(d.project)&&norm(x.organization)===norm(d.organization)))return fail('project','This project already exists.');
-p={id:uid(),name:d.project,organization:d.organization,code:uid().slice(0,8).toUpperCase(),members:[],sessions:[]};projects.push(p)}
-if(page==='join')p=null; if(!p)p=projects.find(x=>norm(x.code)===norm(d.code));
-if(!p)return fail('code','No local project matches this code.');
-if(p.members.some(m=>m.personId===user.id))return fail('email','This person is already a member.');
-if(!existing)people.push(user);p.members.push({personId:user.id,role:d.role||'Facilitator'});save('project/'+enc(p.id),page==='create'?'Project created locally.':'Member added locally.')}
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 document.addEventListener('click',e=>{let a=e.target.closest('a');if(!a)return;if(a.hash===location.hash&&a.hash!=='#main'){e.preventDefault();if(!dirty||confirm('Discard your unsaved changes?'))render();return}if(a.hash==='#main'){e.preventDefault();main.focus()}else if(dirty&&a.hash&&!confirm('Discard your unsaved changes?'))e.preventDefault()});
 window.onhashchange=render;
@@ -339,18 +439,10 @@ function tutorRequest(u){
  if(!t||t.paused||!t.slots?.length)return empty('No available times','Try another tutor or request a general session.',btn('request','Request a session'));
  const rates=payment(t)==='Paid'?['Paid']:payment(t)==='Service hours'?['Free service session']:['Paid','Free service session'];
  const choices=local?t.schoolClasses.map(x=>x.className+' with '+x.teacher):t.subjects.map(x=>x.subject);
- if(local&&school(t.schoolId)?.status!=='live')return head('Join the waitlist',esc(u.name)+' · '+esc(schoolLabel(school(t.schoolId))))+form(identity+field('subject','Class',choices)+field('when','Preferred time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])]),'Preview waitlist request',true);
- return head('Request a session',esc(u.name)+' · '+(local?'Your school':'General subjects'))+
- form(identity+field('subject','Subject or class',choices,mode)+field('when','Weekly time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])])+field('rate','Session type',rates),'Preview request',true)
+ if(local&&school(t.schoolId)?.status!=='live')return head('Join the waitlist',esc(u.name)+' · '+esc(schoolLabel(school(t.schoolId))))+form(identity+field('subject','Class',choices)+field('when','Preferred time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])]),'Join waitlist',true);
+ return head('Request a session',esc(u.name)+' · '+esc(t.timezone)+' · '+(local?'Your school':'General subjects'))+
+ form(identity+field('subject','Subject or class',choices,mode)+field('when','Weekly time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])])+field('rate','Session type',rates),'Send request',true)
 }
-const draftKey=key+':draft:',sessionKey=key+':current';
-function readLocal(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
-function writeLocal(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch{memory=true}}
-let current=readLocal(sessionKey),draft,step,storageName;
-function me(){return person(current)?.tutor?person(current):null}
-function tutorNav(){return me()?link('profile/'+enc(current),'My profile')+link('signout','Sign out'):link('apply','Become a tutor')+link('signin','Sign in')}
-function projectIdentity(){return me()?'<p>Using your profile as <b>'+esc(me().name)+'</b></p>':identity}
-function saveDraft(){writeLocal(storageName,draft)}
 function newDraft(u){
  const t=u?.tutor;
  let courses=(t?.subjects||[]).map(x=>({subject:x.subject,score:x.scoreOrGrade,teacher:x.teacher||t.schoolClasses.find(y=>y.className===x.subject)?.teacher||''}));
@@ -373,15 +465,17 @@ function apply(){
  const editing=page==='edit',u=me();
  if(editing&&!u)return signInView();
  if(!editing&&u)return profile(u.id);
- storageName=draftKey+(editing?u.id+(arg==='availability'?':times':''):'signup');
- draft=readLocal(storageName)||newDraft(editing?u:null);
- if(mode&&Number(mode)>=1&&Number(mode)<=draft.step&&Number.isInteger(Number(mode)))draft.step=Number(mode);
+ storageName=editing?(arg==='availability'?'times':'edit'):'signup';
+ draft=drafts.get(storageName)||(account?.draft?.key===storageName?account.draft.value:null)||newDraft(editing?u:null);
+ if(current&&!editing){draft.name||=account.name;draft.grade||=authUser.user_metadata.grade||'';draft.school||=authUser.user_metadata.school||''}
+ if(!current)draft.step=1;else if(!editing&&!account.draft&&draft.step===1&&draft.name&&draft.grade&&draft.school&&!draft.courses.length&&!mode)draft.step=2;
+ if(current&&mode&&Number(mode)>=1&&Number(mode)<=draft.step&&Number.isInteger(Number(mode)))draft.step=Number(mode);
  step=editing&&arg==='availability'?3:editing&&arg==='details'?1:draft.step;
  const direct=editing&&arg==='availability';
  let title=['Your details','What can you tutor?','When are you free?','How do you tutor?'][step-1];
- let content=step===1?field('name','Name','text',draft.name)+field('email','Email','email',draft.email)+field('school','School','text',draft.school)+field('grade','Grade','text',draft.grade)+(editing?field('bio','Short bio (optional)','area',draft.bio,true):''):step===2?coursework():step===3?availability():
- ['Paid','Service hours','Both'].map((x,i)=>`<button class="plan" type="button" data-plan="${x}" aria-pressed="${draft.plan===x}"><strong>${x}</strong><small>${['Keep $32/hr for general subjects and $48/hr at your school.','Tutor for free. This preview cannot verify service hours.','Decide between pay and service hours for each session.'][i]}</small></button>`).join('');
- return `<div class="wizard">${direct?back('profile/'+enc(current),'My profile'):`<div class="row"><b>${editing?'Edit profile':'Become a tutor'}</b><span>Step ${step} of 4</span></div><progress value="${step}" max="4" aria-label="Signup progress"></progress>`}<h1>${title}</h1>${step===1?localNotice:''}<form id="wizard">${content}<div class="error" role="alert" tabindex="-1" id="problem"></div><div class="row controls">${step>1&&!direct?'<button type="button" id="prev">Back</button>':''}<button class="primary" type="submit">${direct?'Save availability':step===4?(editing?'Save profile':'Publish profile'):'Continue'}</button></div><small>${memory?'Storage unavailable. Keep this tab open.':'Draft saved on this device.'}</small></form></div>`
+ let content=step===1?field('name','Name','text',draft.name)+(current?'':field('email','Email','email',draft.email)+password())+field('school','School','text',draft.school)+field('grade','Grade','text',draft.grade)+(editing?field('bio','Short bio (optional)','area',draft.bio,true):''):step===2?coursework():step===3?availability():
+ ['Paid','Service hours','Both'].map((x,i)=>`<button class="plan" type="button" data-plan="${x}" aria-pressed="${draft.plan===x}"><strong>${x}</strong><small>${['Keep $32/hr for general subjects and $48/hr at your school.','Tutor for free. Logged hours are self-reported.','Decide between pay and service hours for each session.'][i]}</small></button>`).join('');
+ return `<div class="wizard">${direct?back('profile/'+enc(current),'My profile'):`<div class="row"><b>${editing?'Edit profile':'Become a tutor'}</b><span>Step ${step} of 4</span></div><progress value="${step}" max="4" aria-label="Signup progress"></progress>`}<h1>${title}</h1>${step===1?localNotice+(current?'':'<p class="notice">'+teamNote+'</p>'):''}<form method="post" id="wizard">${content}<div class="error" role="alert" tabindex="-1" id="problem"></div><div class="row controls">${step>1&&!direct?'<button type="button" id="prev">Back</button>':''}<button class="primary" type="submit">${direct?'Save availability':step===4?(editing?'Save profile':'Publish profile'):'Continue'}</button></div><small id="draftStatus">${current?"Drafts save to your account.":"Sign up to save your draft."}</small></form></div>`
 }
 function profile(id=arg){
  const u=person(id),t=u?.tutor,owner=u&&me()?.id===id;
@@ -389,25 +483,17 @@ function profile(id=arg){
  if(t.paused&&!owner)return empty('This tutor is on break.','Browse other available tutors.',btn('subjects','Browse subjects'));
  const base='profile/'+enc(id);
  return head(u.name,esc(schoolLabel(school(t.schoolId)))+' · Grade '+esc(t.grade))+
- (owner?`<p><b>${t.paused?'Paused':'Live in this browser'}</b></p><div class="actions">${btn('edit','Edit profile',false)}<button id="pause">${t.paused?'Resume profile':'Pause profile'}</button>${link('signout','Sign out','link')}</div>`:'')+
+ (owner?`<p><b>${t.paused?'Paused':'Published'}</b></p><div class="actions">${btn('edit','Edit profile',false)}<button id="pause">${t.paused?'Resume profile':'Pause profile'}</button>${link('signout','Sign out','link')}</div>`:'')+
  `<p>${esc(t.bio)}</p><section><h2>Subjects</h2><p>${esc(payment(t))}${payment(t)==='Both'?' paid and service sessions':''}</p>`+
  t.subjects.map(x=>item('subject/'+enc(x.subject),[x.subject,x.teacher,x.scoreOrGrade].filter(Boolean).map(esc).join(' · '))).join('')+
  t.schoolClasses.filter(x=>!t.subjects.some(y=>y.subject===x.className)).map(x=>item('school/'+enc(t.schoolId),[x.className,x.teacher,x.grade].map(esc).join(' · '))).join('')+
- '</section><section><div class="row"><h2>Availability</h2>'+(owner?btn('edit/availability','Change availability',false):'')+'</div><p>'+esc(summarize(t.slots)||'No weekly hours set.')+'</p>'+
+ '</section><section><div class="row"><h2>Availability</h2>'+(owner?btn('edit/availability','Change availability',false):'')+'</div><p>'+esc(summarize(t.slots)||'No weekly hours set.')+' '+esc(t.timezone)+'</p>'+
  (t.slots?.length?timetable(t.slots):'')+'</section><section class="actions">'+
  (!t.paused&&t.slots?.length?btn('request/general/'+enc(t.subjects[0]?.subject||'')+'/'+enc(id),'Request a session'):'')+btn('projects','View projects',false)+'</section>'
 }
-function signInView(){
- const accounts=people.filter(u=>u.tutor);
- return head('Sign in','Local demo only. Anyone using this browser can select a saved profile. Use test details.')+
- (accounts.length?accounts.map(u=>`<button type="button" class="plan" data-login="${esc(u.id)}">${esc(u.name)}<small>${esc(u.email)}</small></button>`).join(''):'<p>No profiles saved on this device.</p>')+btn('apply','Become a tutor',false)
-}
 function wireTutors(){
- if(page==='signout'){
-  writeLocal(sessionKey,null);current=null;history.replaceState(null,'','#home');flash='Signed out on this device.';render();return
- }
- document.querySelectorAll('[data-login]').forEach(el=>el.onclick=()=>{current=el.dataset.login;writeLocal(sessionKey,current);location.hash='profile/'+enc(current)});
- if($('#pause'))$('#pause').onclick=()=>{let t=me().tutor;t.paused=!t.paused;save('profile/'+enc(current),t.paused?'Hidden from tutor searches.':'Profile visible again.')};
+ if(page==='signout'){guard(null,async()=>{if(current){await result(api.auth.signOut({scope:'local'}))}history.replaceState(null,'','#home');location.reload()});return}
+ if($('#pause'))$('#pause').onclick=e=>guard(e.target,async()=>{await result(api.from('tutors').update({paused:!me().tutor.paused}).eq('id',current).select('id').single());await sync();render()});
  if(['subject','school'].includes(page)){
   const d=$('[name=day]'),h=$('[name=hour]');
   if(d&&h)d.onchange=h.onchange=e=>{let n=e.target.name;history.replaceState(null,'','#'+page+'/'+enc(arg)+'/'+d.value+'/'+h.value);render();$('[name='+n+']').focus()}
@@ -428,7 +514,7 @@ function wireTutors(){
   saveDraft()
  }
  f.oninput=e=>{
-  let {name,value}=e.target;$('#problem').textContent='';
+  let {name,value}=e.target;if(name==='password')return;$('#problem').textContent='';
   let m=name.match(/^(score|teacher)(\d+)$/);
   if(m)draft.courses[m[2]][m[1]]=value;
   else if(name==='text'){draft.text=value;draft.slots=parseWeek(value);available()}
@@ -462,34 +548,22 @@ function wireTutors(){
  f.onsubmit=e=>{
   e.preventDefault();
   for(const el of f.querySelectorAll('input,textarea'))if(el.required&&!el.value.trim()){el.focus();return issue('Complete the required fields.')}
-  if(step===1){
-   let other=people.find(x=>norm(x.email)===norm(draft.email)&&x.id!==current);
-   if(other?.tutor)return issue('This email already has a profile. Sign in instead.');
-   if(other&&(page==='edit'||norm(other.name)!==norm(draft.name)))return issue('Check the name and email against your project membership.')
+  guard(f.querySelector('.primary'),async()=>{
+  if(step===1&&!current){
+   if(!await register({name:draft.name,email:draft.email,password:f.elements.password.value,role:'tutor',school:draft.school,grade:draft.grade}))return;
+   if(me())return go('account');
   }
   if(step===2&&f.elements.custom.value.trim())return issue('Tap Add class or clear the extra class field.');
   if(step===2&&!draft.courses.length)return issue('Choose at least one subject or class.');
   if(step===3&&!draft.slots.length)return issue('Select at least one available hour or enter a day and time.');
   if(step===4&&!draft.plan)return issue('Choose paid, service hours, or both.');
   if(step<4&&!direct){history.replaceState(null,'','#'+page+'/'+enc(arg)+'/'+step);draft.step=step+1;saveDraft();location.hash=page+'/'+enc(arg)+'/'+draft.step;return}
-  let email=norm(draft.email),u=page==='edit'?me():people.find(x=>norm(x.email)===email);
-  if(page==='edit'&&!u||page!=='edit'&&u?.tutor)return issue('Sign in to edit your profile.');
-  if(!u){u={id:uid()};people.push(u)}
-  let t=u.tutor||{};
-  if(!direct){
-   u.name=draft.name.trim();u.email=email;
-   let schoolName=draft.school.trim(),s=schools.find(x=>[x.name,schoolLabel(x)].some(l=>norm(l)===norm(schoolName)));
-   if(!s){s={id:uid(),name:schoolName,city:'',state:'',status:'waitlist'};schools.push(s)}
-   t={...t,schoolId:s.id,grade:draft.grade.trim(),bio:draft.bio.trim(),plan:draft.plan,takesServiceSessions:draft.plan!=='Paid',
-   subjects:draft.courses.map(x=>({subject:x.subject,scoreOrGrade:x.score.trim(),teacher:x.teacher.trim()})),
-   schoolClasses:draft.courses.filter(x=>x.teacher.trim()).map(x=>({className:x.subject,teacher:x.teacher.trim(),grade:x.score.trim()}))}
-  }
-  if(direct){const pending=readLocal(draftKey+u.id);if(pending){for(let name of ['slots','text','format'])pending[name]=draft[name];writeLocal(draftKey+u.id,pending)}}
-  u.tutor={...t,slots:sortTimes(draft.slots),hoursPerWeek:draft.slots.length,availabilityText:draft.format==='text'?draft.text:''};
-  current=u.id;writeLocal(sessionKey,current);writeLocal(storageName,null);
-  save('profile/'+enc(current),direct?'Availability updated.':page==='edit'?'Profile updated.':'Your profile is live in this browser.')
+  clearTimeout(draftTimer);await draftQueue;
+  const selected=schools.find(s=>norm(schoolLabel(s))===norm(draft.school));
+  await rpc('save_tutor',{data:{name:draft.name,schoolId:selected?.id||null,school:draft.school,grade:draft.grade,courses:draft.courses,slots:draft.slots,plan:draft.plan,bio:draft.bio||'',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}});
+  drafts.clear();await sync();go('profile/'+current,direct?'Availability updated.':'Profile saved.');
+  })
  }
 }
-
-render();
+start();
 </script></body></html>
