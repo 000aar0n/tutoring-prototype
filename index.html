@@ -99,7 +99,7 @@ footer a:last-of-type{margin-left:auto}
 @media(max-width:600px){footer{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}footer a{justify-content:start}footer a:last-of-type{margin:0}footer small{grid-column:1/-1;margin-top:16px}}
 h1,h2{scroll-margin-top:16px}
 .session,.week{font-variant-numeric:tabular-nums}
-.item,article,.session{content-visibility:auto;contain-intrinsic-size:auto 68px}
+.item:nth-child(n+51),article:nth-child(n+51),.session:nth-child(n+51){content-visibility:auto;contain-intrinsic-size:auto 68px}
 @media(pointer:fine){html{overscroll-behavior:none}}
 @media(max-width:365px){.hero h1{font-size:41px}header{gap:6px}header .primary{padding-inline:10px}}
 
