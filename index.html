@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f4"><title>Peer tutoring</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1646c5;--line:#cecec5;--paper:#faf9f4;--gray:#545651;color-scheme:light}
+body{background:var(--paper);margin:auto;width:min(1180px,90%);font:16px/1.5 Arial,sans-serif;overflow-wrap:anywhere}
+h1,h2,h3{font:normal 2rem/1.08 Georgia,serif;letter-spacing:-.04em;margin:0 0 18px;text-wrap:balance}
+h1{font-size:clamp(44px,6vw,78px);line-height:1}
+h3{font-size:26px}
+a,button,input,select,textarea,summary{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:#1646c530;min-height:46px}
+a,button,summary{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:500}
+a:hover,summary:hover,nav .on{color:var(--ink);text-decoration:underline;text-underline-offset:5px}
+button,.btn{border:1px solid;border-radius:30px;padding:10px 20px;background:transparent;font-size:15px;font-weight:600}
+button:hover,.btn:hover{background:#e4ebff;color:var(--ink);text-decoration:none}
+.primary{color:white;background:var(--ink);border-color:var(--ink)}
+.primary:hover{color:white;background:#072c95}
+:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+main:focus{outline:none}
+header,nav,.row,footer,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}
+header{padding:14px 0;border-bottom:1px solid var(--line);font-size:15px}
+header .primary{font-size:14px;padding:9px 15px}
+.logo{color:var(--ink);font:bold 22px Georgia;min-width:45px}
+svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.logo svg{width:50px;height:44px;stroke-width:2.2}
+nav{display:none;order:3;width:100%}
+nav.open{display:grid}
+#menu{padding:0;width:46px}
+#menu svg,.actions svg,.btn svg,.item svg{width:22px;height:22px}
+header>.primary{margin-left:auto}
+main{min-height:70vh;padding:44px 0 75px}
+.hero,.grid,.split,.pair{display:grid;gap:26px;align-items:start}
+.hero{align-items:center;padding-bottom:40px}
+.hero h1{font-size:clamp(47px,6.35vw,86px);letter-spacing:-.058em;line-height:1.02}
+.hero img{width:100%;height:auto;mix-blend-mode:multiply}
+.lead{font-size:clamp(18px,1.55vw,21px);max-width:49ch;margin:20px 0 28px;text-wrap:pretty}
+.hero p{max-width:41ch}
+.hero .btn{padding:12px 15px}
+.grid{gap:0;border-top:1px solid #999b95}
+.route{display:block;padding:26px 0;text-align:left;border-bottom:1px solid var(--line)}
+.route:hover{text-decoration:none}
+.route svg,.blue,.back,.link{color:var(--ink)}
+.route h2{margin:13px 0 10px;font-size:clamp(26px,2.3vw,32px)}
+.route p,p{margin:8px 0 18px;max-width:65ch}
+.route p,small,.note{color:var(--gray)}
+.route .row svg{width:24px}
+.route .row svg:first-child{width:38px}
+.band,.empty{background:#e9eefb;padding:26px;margin-top:34px;border-radius:8px}
+footer{border-top:1px solid var(--line);padding:25px 0 45px;font-size:15px;gap:8px 22px}
+footer small{width:100%;font-size:14px}
+.narrow{max-width:730px;margin:auto}
+.narrow h1{font-size:clamp(42px,5vw,66px)}
+section,.split,form{margin-top:32px}
+.item,summary{width:100%;padding:16px 0;border-bottom:1px solid var(--line);justify-content:space-between;text-align:left}
+.item{font-size:18px}
+.item:hover{background:#eef1fb;text-decoration:none}
+summary{font-size:19px}
+summary:after{content:'+';color:var(--ink);font-size:24px}
+details[open] summary:after{content:'−'}
+details p{margin-top:16px}
+label{display:block;font-weight:600;margin-bottom:18px}
+input,textarea,select{display:block;border-radius:6px;border:1px solid #838680;background:white;color:black;width:100%;min-width:0;padding:12px;margin-top:6px;font-weight:400}
+textarea{min-height:100px}
+small{display:block;font-weight:400;font-size:14px}
+.error{color:#aa1d12}
+[aria-invalid=true]{border-color:#aa1d12}
+.notice{background:#e6edff;padding:15px;margin-bottom:20px}
+.back{margin-bottom:17px}
+.pair{gap:0}
+.week{display:grid;gap:5px;margin-top:22px}
+.day{background:white;border-top:3px solid var(--ink);padding:12px;min-width:0}
+.session,article{border-bottom:1px solid var(--line);padding:18px 0}
+.session{font-size:15px}
+[hidden]{display:none!important}
+.skip{position:fixed;top:-100px;background:white}
+.skip:focus{top:8px}
+@media(min-width:740px){
+.hero{grid-template-columns:1.07fr 1fr;gap:2%;padding:28px 0 66px}
+.hero .btn{padding:14px 22px}
+.grid{grid-template-columns:repeat(3,1fr);padding:30px 0}
+.route{border-bottom:none;padding:0 2.6vw;border-left:1px solid var(--line)}
+.route:first-child{padding-left:0;border:none}
+.route:last-child{padding-right:0}
+.split{grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.week{grid-template-columns:repeat(7,minmax(0,1fr))}
+.band{padding:38px}
+}
+@media(min-width:1000px){
+nav,nav.open{display:flex;order:0;width:auto;gap:32px;margin:auto}
+#menu{display:none}
+header>.primary{margin:0}
+header{padding:21px 0}
+}
+@media(max-width:400px){.hero .btn{font-size:14px;padding:10px 12px}.hero .actions{gap:7px}}
+a{min-width:46px}
+footer{justify-content:flex-start}
+footer a:last-of-type{margin-left:auto}
+@media(max-width:600px){footer{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}footer a{justify-content:start}footer a:last-of-type{margin:0}footer small{grid-column:1/-1;margin-top:16px}}
+h1,h2{scroll-margin-top:16px}
+.session,.week{font-variant-numeric:tabular-nums}
+.item,article,.session{content-visibility:auto;contain-intrinsic-size:auto 68px}
+@media(pointer:fine){html{overscroll-behavior:none}}
+@media(max-width:365px){.hero h1{font-size:41px}header{gap:6px}header .primary{padding-inline:10px}}
+</style></head>
+<body><a class="skip" href="#main">Skip to content</a><header></header><main id="main" tabindex="-1"></main><footer></footer>
+<script src="data.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),main=$('main'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'), enc=encodeURIComponent;
+const icons={
+book:'M18 10Q10 4 3 7v21q7-3 15 2 8-5 15-2V7q-7-3-15 3v20M7 12l7 2m-7 4 7 2m8-6 7-2m-7 8 7-2',
+school:'M3 32h30M6 32V17h24v15M3 16 18 6l15 10H3M18 6V1h7v4h-7M11 22v4m14-4v4m-10 6v-9h6v9M18 11v1',
+group:'M12 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0M8 31q0-10 10-10t10 10H8M7 10a5 5 0 0 0 1 10M28 10a5 5 0 0 1 0 10M8 23q-6 0-6 7h3m23-7q6 0 6 7h-3',
+arrow:'M7 29 29 7M7 7h22v22',menu:'M4 11h28M4 24h28',right:'M12 7l11 11-11 11',
+logo:'M18 31Q12 25 2 26V9q8 0 16 7 8-7 16-7v17q-10-1-16 5V16M7 5q7 2 11 7 4-5 11-7M18 2v5'};
+const icon=k=>`<svg aria-hidden="true" viewBox="0 0 36 36"><path d="${icons[k]}"/></svg>`;
+const link=(url,label,c='')=>`<a href="#${esc(url)}" class="${c}">${label}</a>`, btn=(url,label,primary=true)=>link(url,label,'btn'+(primary?' primary':'')),item=(url,label)=>link(url,label+icon('right'),'item'),back=(u,l)=>link(u,'‹ '+l,'back');
+const routes=[['subjects','General subjects','book','Meet on Zoom for AP classes, SAT prep or core subjects.','$40/hr'],['schools','Your school','school','Find someone who took your class with your teacher.','$60/hr'],['projects','Projects and companies','group','Organize tutors, students and sessions in one shared schedule.','Join or create a project']];
+const subjects=Object.values(catalog).flat(),key=location.protocol==='file:'?'local-tutoring-1':'tutoring-prototype:1',uid=()=>crypto.randomUUID();
+let db=structuredClone(initialData),memory=false,flash='',page,arg,mode,extra,dirty=false;
+try{const stored=JSON.parse(localStorage.getItem(key));if(stored?.seed===JSON.stringify(initialData))db=stored.db}catch{memory=true}
+const {people,schools,projects}=db,person=id=>people.find(p=>p.id===id),school=id=>schools.find(s=>s.id===id),schoolLabel=s=>[s.name,s.city,s.state].join(', '),norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
+function save(url,msg){try{localStorage.setItem(key,JSON.stringify({seed:JSON.stringify(initialData),db}))}catch{memory=true}
+dirty=false;flash=msg+(memory?' Storage unavailable. Changes last until reload.':'');if(location.hash==='#'+url)render();else location.hash=url}
+const privacy='Front end only. No login or privacy controls. Anyone using this browser can see saved data. Use test details only.';
+function home(){return `<div class="hero"><div><h1>Your tutor had<br>your teacher.</h1><p class="lead">Learn from a student one or two years ahead of you. Meet online for any subject or find a tutor at your school.</p><div class="actions">${btn('schools','Find my school')}${btn('subjects','Browse subjects',false)}</div></div><img src="study.webp" width="1400" height="1037" fetchpriority="high" alt="Two students working through a math problem together"></div>
+<div class="grid">${routes.map(([u,l,i,d,c])=>link(u,`<div class="row">${icon(i)}${icon('arrow')}</div><h2>${l}</h2><p>${d}</p><b class="blue">${c}</b>`,'route')).join('')}</div>
+<div class="band row"><div><h2>Need a free session?</h2>Some tutors give their time for community service.</div>${btn('service','How free sessions work',false)}</div>`}
+const head=(h,p='')=>`<h1>${esc(h)}</h1>${p?`<p class="lead">${p}</p>`:''}`;
+const empty=(h,p,a)=>`<div class="empty"><h2>${h}</h2><p>${p}</p><div class="actions">${a}</div></div>`;
+function directory(q='',isSchool=page==='schools'){
+const t=norm(q), aliases=['calc ab','calc bc','bio','chem','physics','apush','world','lang','lit','psych','stats','cs','econ'];
+if(isSchool)return schools.filter(s=>norm(schoolLabel(s)).includes(t)).map(s=>item('school/'+enc(s.id),`<span>${esc(schoolLabel(s))}<small>${s.status==='live'?'View classes':'Waitlist'}</small></span>`)).join('')+empty(t?'Don’t see your school?':'Is your school missing?','Join the waitlist or be the first tutor at your school.',btn('request/school/'+enc(q),'Join the waitlist')+btn('apply/'+enc(q),'Be the first tutor at your school',false));
+let lists=Object.entries(catalog).map(([k,arr])=>{let matches=arr.filter(s=>norm(s+' '+(aliases[subjects.indexOf(s)]||'')).includes(t.replace(/^ap /,''))&&(!t.startsWith('ap ')||s.startsWith('AP')));return matches.length?`<div><h2>${k}</h2>${matches.map(s=>item('subject/'+enc(s),esc(s))).join('')}</div>`:''}).join('');
+return lists?`<div class="split">${lists}</div>`:empty('No matching subjects','Try a shorter search or tell us what you want to study.',btn('request','Request a session'))}
+function browse(){let s=page==='schools';return head(s?'Your tutor had your teacher.':'General subjects',s?'Search by school or city. Meet in person or on Zoom for $60/hr.':'$40/hr on Zoom. Open to students anywhere.')+`<label>${s?'School or city':'Subject'}<input id="search" type="search" name="search" autocomplete="off" placeholder="${s?'Enter a school or city…':'Try AP Biology or SAT Math…'}" value="${esc(arg)}"></label><div id="results" aria-live="polite">${directory(arg)}</div>`}
+function roster(){
+let local=page==='school',s=local&&school(arg),label=local&&s?schoolLabel(s):arg;
+if(local?!s:!subjects.includes(arg))return missing();
+let top=back(local?'schools':'subjects',local?'Your school':'General subjects')+head(label,local?'$60/hr in person or on Zoom.':'$40/hr on Zoom.');
+if(local&&s.status!=='live')return top+empty('This school is on the waitlist.','Request a class or help start tutoring here.',btn('request/school/'+enc(label),'Join the waitlist')+btn('apply/'+enc(label),'Be the first tutor at your school',false));
+let r='request/'+(local?'school':'general')+'/'+enc(label);
+let cards=people.map(({id,name,tutor:t})=>{if(!t)return '';
+let match=t.subjects.find(x=>x.subject===arg);
+if(local?t.schoolId!==arg||!t.schoolClasses.length:!match)return '';
+return `<article><h2>${esc(name)}</h2>${esc(school(t.schoolId)?.name)} · Grade ${esc(t.grade)} · ${esc(t.hoursPerWeek)} hr/week<p>${local?t.schoolClasses.map(x=>[x.className,x.teacher,x.grade].map(esc).join(' · ')).join('<br>'):esc(arg+' · '+match.scoreOrGrade)}</p><p>${esc(t.bio)}</p>${t.takesServiceSessions?'<p>Open to free sessions</p>':''}${btn(r+'/'+enc(id),'Request this tutor')}</article>`}).join('');
+return top+(cards||empty('No tutors listed yet.','You can still request a session or apply to teach.',btn(r,'Request a session')+btn('apply/'+(local?enc(label):''),'Become a tutor',false)))}
+
+const field=(n,l,t='text',v='',optional=false,hint='')=>{
+let attrs=`name="${n}" ${optional?'':'required'} aria-describedby="err-${n}"`;
+let control=Array.isArray(t)?`<select ${attrs}>${t.map(x=>{let [id,label]=Array.isArray(x)?x:[x,x];return `<option value="${esc(id)}" ${id===v?'selected':''}>${esc(label)}</option>`}).join('')}</select>`:t==='area'?`<textarea ${attrs}>${esc(v)}</textarea>`:`<input ${attrs} type="${t}" autocomplete="${['email','name'].includes(n)?n:'off'}" ${t==='email'||n==='code'?'spellcheck="false"':''} ${t==='number'?'min="1" max="168" inputmode="numeric"':''} value="${esc(v)}">`;
+return `<label>${l}${hint?`<small>${hint}</small>`:''}${control}<small id="err-${n}" class="error" aria-live="polite"></small></label>`};
+const pair=(a,b)=>`<div class="pair">${a+b}</div>`,identity=pair(field('name','Name'),field('email','Email','email')),schoolField=(v='')=>field('school','School and city','text',v),localNotice=`<p class="note">${privacy}</p>`;
+const form=(fields,action,preview=false)=>`<form novalidate>${preview?'<p class="notice">Practice form only. Nothing is sent or stored. Use test details.</p>':localNotice}${fields}<button class="primary">${action}</button></form>`;
+function request(){
+let local=arg==='school',target=person(extra),options=[['general','General subjects ($40/hr)'],['school','Your school ($60/hr)']];
+return head('Request a session',target?'Preferred tutor: '+esc(target.name):'Choose a subject or ask for a class at your school.')+form(identity+field('track','Tutoring',options,arg)+`<div id="local" ${local?'':'hidden'}>${field('school','School and city','text',local?mode:'',true,'Schools that aren’t live go on the waitlist.')}${field('teacher','Teacher (optional)','text','',true)}</div>`+field('subject','Subject or class','text',local?'':mode)+field('when','When are you free?')+field('rate','Session type',['Paid','Free service session'],arg==='free'?'Free service session':'Paid'),'Preview request',true)}
+function apply(){
+let parts=arg.split(', ');
+return head('Become a tutor','Keep $32 of each $40 general session or $48 of each $60 school session. Both rates are hourly.')+
+'<p>Your profile is saved only in this browser. New schools start on the waitlist.</p>'+
+form(identity+field('school','School name','text',parts[0])+pair(field('city','City','text',parts[1]),field('state','State','text',parts[2]))+
+pair(field('grade','Grade'),field('hours','Hours per week','number'))+
+pair(field('subject','Subject',subjects),field('score','Score or grade'))+
+pair(field('className','Class (optional)','text','',true),field('teacher','Teacher (optional)','text','',true))+
+field('bio','Short bio','area')+serviceChoice,'Save tutor profile')}
+function profile(){
+let u=person(arg),t=u?.tutor;if(!t)return missing();
+return head(u.name,esc(schoolLabel(school(t.schoolId))))+'<p>Grade '+esc(t.grade)+' · '+esc(t.hoursPerWeek)+' hr/week</p><p>'+esc(t.bio)+'</p><h2>Subjects</h2>'+
+t.subjects.map(x=>item('subject/'+enc(x.subject),esc(x.subject+' · '+x.scoreOrGrade))).join('')+
+t.schoolClasses.map(x=>item('school/'+enc(t.schoolId),esc(x.className+' · '+x.teacher+' · '+x.grade))).join('')+
+'<p>'+(t.takesServiceSessions?'Open to free sessions':'Paid sessions only')+'</p>'+btn('projects','View projects')}
+const serviceChoice=field('service','Open to free service sessions?',['No','Yes']);
+function admin(){return head('Admin','Manage the directory on this browser.')+localNotice+item('add-school','Add a school')+item('add-tutor','Add a tutor')+item('create','Create a project')+people.filter(x=>x.tutor).map(x=>item('profile/'+enc(x.id),'Tutor profile: '+esc(x.name))).join('')+`<section><h2>Local data</h2><p>${schools.length} schools, ${people.length} people, ${projects.length} projects. Browser changes stay here until you replace the starting data. Export first to keep your changes. The file includes emails and invite codes.</p><button id="export">Download data.js</button></section>`}
+function addTutor(){return back('admin','Admin')+head('Add a tutor')+(!schools.length?empty('Start with a school','Add the tutor’s school first. It can be on the waitlist.',btn('add-school','Add a school')):form(identity+field('schoolId','School',schools.map(s=>[s.id,schoolLabel(s)]))+pair(field('grade','Current grade'),field('hours','Hours per week','number'))+field('subjects','General subjects (optional)','area','',true,'One per line: subject | grade or score. Use the exact catalog name.')+`<details><summary>Catalog names</summary><p>${subjects.join(', ')}</p></details><br>`+field('classes','School classes (optional)','area','',true,'One per line: class | teacher | grade. Include a general subject or a school class.')+serviceChoice+field('bio','Short bio','area'),'Save tutor'))}
+function projectList(){return head('Projects and companies','Run a tutoring group for a club, nonprofit or company.')+`<div class="actions">${btn('create','Create a project')}${btn('join','Join with a code',false)}</div>`+(projects.length?projects.map(p=>item('project/'+enc(p.id),`<span>${esc(p.name)}<small>${esc(p.organization)}</small></span>`)).join(''):empty('No projects here yet.','Create a project to get an invite code. Codes work only with projects saved in this browser.',''))}
+const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),shift=(d,i)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+i,12),fmt=d=>d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}),who=id=>esc(person(id)?.name);
+function project(p){
+if(!p)return missing();
+let base='project/'+enc(p.id),members=p.members.map(m=>[m.personId,person(m.personId).name+' ('+m.role+')']),list=mode==='list',day=new Date(extra+'T12:00');if(isNaN(day))day=new Date();
+let start=shift(day,-((day.getDay()+6)%7)),week=i=>base+'/week/'+dateKey(shift(start,i*7));
+if(page==='session')return back(base,'Project')+head('Add a session')+(members.length<2?empty('Add another member first.','A session needs a tutor and at least one student.',btn('member/'+enc(arg),'Add member')):form(pair(field('date','Date','date'),field('time','Local time','time'))+field('subject','Subject')+field('tutor','Tutor',members)+field('students','Students',members.slice(1), '',false,'Select one or more students.')+field('place','Zoom link or location'),'Save session'));
+let sessions=[...p.sessions].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+function entry(s){let d=new Date(s.date+'T'+s.time);return `<div class="session"><b>${list?d.toLocaleDateString()+' ':''}${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b><br>${esc(s.subject)}<br>Tutor: ${who(s.tutorId)}<br>Students: ${s.studentIds.map(who).join(', ')}<br>${/^https:\/\//i.test(s.place)?`<a class="link" href="${esc(s.place)}" rel="noreferrer" target="_blank">Open meeting</a>`:esc(s.place)}</div>`}
+return back('projects','Projects and companies')+head(p.name,esc(p.organization))+`<div class="row"><span>Invite code <b translate="no">${esc(p.code)}</b></span>${btn('session/'+enc(arg),'Add a session')}</div><p class="note">${privacy} Schedules don’t sync across devices.</p>
+<section><div class="row"><h2>Schedule</h2><div class="actions">${btn(week(0),'Week',!list)}${btn(base+'/list','List',list)}</div></div>${list?sessions.map(entry).join('')||'<p>No sessions scheduled.</p>':`<div class="row">${link(week(-1),'‹ Previous','link')}<b>${start.getFullYear()}</b>${link(week(1),'Next ›','link')}</div><div class="week">${Array.from({length:7},(_,i)=>{let d=shift(start,i);return `<div class="day"><b>${fmt(d)}</b>${sessions.filter(s=>s.date===dateKey(d)).map(entry).join('')||'<small>No sessions</small>'}</div>`}).join('')}</div>`}</section><section><div class="row"><h2>Members</h2>${btn('member/'+enc(arg),'Add member',false)}</div>${p.members.map(m=>`<article class="row">${who(m.personId)}<span>${esc(m.role)}</span></article>`).join('')}</section>`}
+const rules=['Work through problems together. Tutors can explain a method or review an attempt. Students do their own homework.','No test answers, impersonation or graded work done for someone else.','Keep personal details out of public profiles. Arrange in-person sessions in a supervised space.','For each session, choose pay or service hours. The same hour can’t count as both.'];
+function info(){
+if(page==='service')return head('Free sessions','If paying isn’t an option, choose a free service session on your request.')+`<p>Tutors decide session by session whether to take pay or volunteer. Availability depends on who opts in.</p><p>When the service launches, it will log and verify volunteer hours. Schools and nonprofits decide which hours they accept. This preview doesn’t verify hours.</p>`+btn('request/free','Request a free session');
+if(page==='rules')return head('Tutoring rules')+rules.map(r=>`<article>${r}</article>`).join('');
+return head('FAQ')+[['Who teaches?','Students one or two years ahead of you who took the subject or class.'],['How much does it cost?','General subjects cost $40/hr on Zoom. School sessions cost $60/hr on Zoom or in person. Tutors keep $32 and $48 respectively.'],['What if my school isn’t listed?','Enter your school on a school request to preview joining the waitlist. You can still browse general subjects.'],['Can I get help for free?','Yes, when a tutor volunteers. Choose a free service session on the request form.'],['What is a project?','A group of tutors and students with a facilitator and a schedule. Create one or use its invite code in the same browser.'],['Is my information private?',privacy+' Requests are previews. Tutor profiles, admin and project records stay in browser storage. No booking or payment happens.']].map(([q,a],i)=>`<details id="q${i}" ${arg===String(i)?'open':''}><summary>${q}</summary><p>${a}</p></details>`).join('')}
+function missing(){return empty('Page unavailable','Check the address or return to the directory.',btn('home','Go home'))}
+function view(){
+let p=page==='join'?null:projects.find(p=>p.id===arg);if(page==='member'&&!p)return missing();
+switch(page){
+case 'home':return home();
+case 'schools':case 'subjects':return browse();
+case 'school':case 'subject':return roster();
+case 'request':return request();
+case 'apply':return apply();case 'profile':return profile();
+case 'admin':return admin();
+case 'add-school':return back('admin','Admin')+head('Add a school')+form(field('name','School name')+pair(field('city','City'),field('state','State'))+field('status','Status',['waitlist','live']),'Save school');
+case 'add-tutor':return addTutor();
+case 'projects':return projectList();
+case 'project':case 'session':return project(p);
+case 'create':return back('projects','Projects')+head('Create a project')+form(field('project','Project name')+field('organization','Organization')+'<h2>Facilitator</h2>'+identity,'Create project');
+case 'member':case 'join':return back('projects','Projects')+head(p?'Add a member':'Join a project',p?esc(p.name):'Use a code from a project saved in this browser.')+form((p?'':field('code','Invite code'))+identity+field('role','Role',['Student','Tutor','Coordinator']),p?'Add member':'Join project');
+case 'faq':case 'rules':case 'service':return info();
+default:return missing()}}
+
+function render(){
+[page,arg='',mode='',extra='']=location.hash.slice(1).split('/').map(x=>{try{return decodeURIComponent(x)}catch{return ''}});page||='home';
+dirty=false;
+$('header').innerHTML=`<a translate="no" class="logo" aria-label="Home" href="#home">${icon('logo')}${esc(BUSINESS_NAME)}</a><nav id="nav">${routes.map(([u,l])=>link(u,l,page===u?'on':'')).join('')}${link('apply','Become a tutor')}</nav>${btn('request','Request a session')}<button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu">${icon('menu')}</button>`;
+$('#menu').onclick=e=>e.currentTarget.setAttribute('aria-expanded',$('nav').classList.toggle('open'));
+$('footer').innerHTML=link('home','Home')+link('service','Free sessions')+link('apply','Become a tutor')+link('rules','Rules')+link('faq','FAQ')+link('admin','Admin')+`<small>${privacy}</small>`;
+main.className=['home','subjects','project'].includes(page)?'':'narrow';
+main.innerHTML=(flash?`<div class="notice" role="status">${esc(flash)}</div>`:'')+view();flash='';
+document.title=[$('h1')?.innerText.replaceAll('\n',' '),BUSINESS_NAME].filter(Boolean).join(' | ');
+if($('#search'))$('#search').oninput=e=>{let q=e.target.value;$('#results').innerHTML=directory(q);history.replaceState(null,'','#'+page+'/'+enc(q))};
+if($('#export'))$('#export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['const BUSINESS_NAME = '+JSON.stringify(BUSINESS_NAME)+';\nconst catalog = '+JSON.stringify(catalog,null,2)+';\nconst initialData = '+JSON.stringify(db,null,2)+';']));a.download='data.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+let f=$('form');
+if(f){
+f.onsubmit=submitForm;
+f.oninput=e=>{dirty=true;e.target.removeAttribute('aria-invalid');$('#err-'+e.target.name).textContent=''};
+if(f.elements.track){let sync=()=>{let local=f.elements.track.value==='school';$('#local').hidden=!local;f.elements.school.required=local};sync();f.elements.track.onchange=sync}
+if(f.elements.students){let st=f.elements.students;st.multiple=true;st.size=4;f.elements.tutor.onchange=()=>{st.replaceChildren(...[...f.elements.tutor.options].filter(o=>o.value!==f.elements.tutor.value).map(o=>o.cloneNode(true)))}}
+}
+if(page==='faq')document.querySelectorAll('details').forEach((d,i)=>d.ontoggle=()=>{if(!d.isConnected||!/^#faq(?:\/|$)/.test(location.hash))return;if(d.open){document.querySelectorAll('details').forEach(x=>{if(x!==d)x.open=false});history.replaceState(null,'','#faq/'+i)}else if(location.hash==='#faq/'+i)history.replaceState(null,'','#faq')});
+main.focus({preventScroll:true});scrollTo(0,0)}
+function submitForm(e){
+e.preventDefault();let f=e.target,d=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,v.trim()]));
+let first;
+function fail(n,msg){let el=f.elements[n];el.setAttribute('aria-invalid','true');$('#err-'+n).textContent=msg;if(!first){first=el;el.focus()}}
+for(let el of f.elements)if(el.name){$('#err-'+el.name).textContent='';el.removeAttribute('aria-invalid');if(el.required&&!d[el.name])fail(el.name,el.tagName==='SELECT'?'Choose an option.':'Fill in this field.');else if(!el.validity.valid)fail(el.name,el.type==='email'?'Enter an email with @ and a domain.':'Enter a whole number from 1 to 168.')}
+if(first)return;
+if(page==='request'){
+let waiting=d.track==='school'&&!schools.some(s=>s.status==='live'&&[schoolLabel(s),s.name].map(norm).includes(norm(d.school)));
+dirty=false;f.outerHTML=`<div class="empty" role="status" tabindex="-1"><h2>${waiting?'Waitlist request':'Session request'} ready</h2><p>${esc(d.subject||d.school)}${d.rate?' · '+esc(d.rate):''}</p>Preview complete. Nothing was saved, sent or booked.<br>${link('home','Return home','link')}</div>`;$('.empty').focus();return}
+if(page==='add-school'){
+if(schools.some(s=>norm(schoolLabel(s))===norm(schoolLabel(d))))return fail('name','This school is already listed.');
+let id=uid();schools.push({id,...d});return save('school/'+id,'School saved locally.')}
+let p=projects.find(x=>x.id===arg);
+if(page==='session'){
+if(/:\/\//.test(d.place)&&!/^https:\/\/[^\s/]+/i.test(d.place))return fail('place','Use an https link or a room name.');
+p.sessions.push({date:d.date,time:d.time,subject:d.subject,tutorId:d.tutor,studentIds:new FormData(f).getAll('students'),place:d.place});return save('project/'+enc(p.id)+'/week/'+d.date,'Session saved locally.')}
+let email=norm(d.email),existing=people.find(x=>norm(x.email)===email),user=existing||{id:uid(),name:d.name,email};
+if(existing&&norm(user.name)!==norm(d.name))return fail('email','This email belongs to a different name. Check both fields.');
+if(page==='apply'){
+if(user.tutor)return fail('email','This email already has a tutor profile. Open it from Admin.');
+if(Boolean(d.className)!==Boolean(d.teacher))return fail(d.className?'teacher':'className','Enter both class and teacher or leave both blank.');
+let candidate={id:uid(),name:d.school,city:d.city,state:d.state,status:'waitlist'};
+let entry=schools.find(x=>norm(schoolLabel(x))===norm(schoolLabel(candidate)));
+if(!entry){entry=candidate;schools.push(entry)}
+user.tutor={schoolId:entry.id,grade:d.grade,hoursPerWeek:+d.hours,subjects:[{subject:d.subject,scoreOrGrade:d.score}],schoolClasses:d.className?[{className:d.className,teacher:d.teacher,grade:d.score}]:[],bio:d.bio,takesServiceSessions:d.service==='Yes'};
+if(!existing)people.push(user);
+return save('profile/'+enc(user.id),'Tutor profile saved in this browser.');
+}
+if(page==='add-tutor'){
+if(user.tutor)return fail('email','This tutor is already listed.');
+let parse=s=>s?s.split(/\r?\n/).map(row=>row.split('|').map(x=>x.trim())):[];
+let a=parse(d.subjects),b=parse(d.classes);
+if(!a.length&&!b.length)return fail('subjects','Enter a subject or school class.');
+if(a.some(row=>row.length!==2||!subjects.includes(row[0])||!row[1]))return fail('subjects','Enter each exact catalog name followed by | and a grade or score.');
+if(b.some(row=>row.length!==3||row.includes('')))return fail('classes','Use class | teacher | grade on each line.');
+user.tutor={grade:d.grade,schoolId:d.schoolId,hoursPerWeek:+d.hours,takesServiceSessions:d.service==='Yes',bio:d.bio,subjects:a.map(([subject,scoreOrGrade])=>({subject,scoreOrGrade})),schoolClasses:b.map(([className,teacher,grade])=>({className,teacher,grade}))};
+if(!existing)people.push(user);return save('admin','Tutor saved locally.')}
+if(page==='create'){
+if(projects.some(x=>norm(x.name)===norm(d.project)&&norm(x.organization)===norm(d.organization)))return fail('project','This project already exists.');
+p={id:uid(),name:d.project,organization:d.organization,code:uid().slice(0,8).toUpperCase(),members:[],sessions:[]};projects.push(p)}
+if(page==='join')p=null; if(!p)p=projects.find(x=>norm(x.code)===norm(d.code));
+if(!p)return fail('code','No local project matches this code.');
+if(p.members.some(m=>m.personId===user.id))return fail('email','This person is already a member.');
+if(!existing)people.push(user);p.members.push({personId:user.id,role:d.role||'Facilitator'});save('project/'+enc(p.id),page==='create'?'Project created locally.':'Member added locally.')}
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+document.addEventListener('click',e=>{let a=e.target.closest('a');if(!a)return;if(a.hash===location.hash&&a.hash!=='#main'){e.preventDefault();if(!dirty||confirm('Discard your unsaved changes?'))render();return}if(a.hash==='#main'){e.preventDefault();main.focus()}else if(dirty&&a.hash&&!confirm('Discard your unsaved changes?'))e.preventDefault()});
+window.onhashchange=render;render();
+</script></body></html>
