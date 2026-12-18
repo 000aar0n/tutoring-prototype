@@ -471,7 +471,7 @@ function wireTutors(){
   if(step===2&&!draft.courses.length)return issue('Choose at least one subject or class.');
   if(step===3&&!draft.slots.length)return issue('Select at least one available hour or enter a day and time.');
   if(step===4&&!draft.plan)return issue('Choose paid, service hours, or both.');
-  if(step<4&&!direct){draft.step=step+1;saveDraft();location.hash=page+'/'+enc(arg)+'/'+draft.step;return}
+  if(step<4&&!direct){history.replaceState(null,'','#'+page+'/'+enc(arg)+'/'+step);draft.step=step+1;saveDraft();location.hash=page+'/'+enc(arg)+'/'+draft.step;return}
   let email=norm(draft.email),u=page==='edit'?me():people.find(x=>norm(x.email)===email);
   if(page==='edit'&&!u||page!=='edit'&&u?.tutor)return issue('Sign in to edit your profile.');
   if(!u){u={id:uid()};people.push(u)}
