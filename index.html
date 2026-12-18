@@ -72,8 +72,8 @@ small{display:block;font-weight:400;font-size:14px}
 .session,article{border-bottom:1px solid var(--line);padding:18px 0}
 .session{font-size:15px}
 [hidden]{display:none!important}
-.skip{position:fixed;top:-100px;background:white}
-.skip:focus{top:8px}
+.skip{position:fixed;top:8px;left:8px;background:white;visibility:hidden;z-index:5;padding:10px}.skip:not(:focus){visibility:visible;clip-path:inset(100%);pointer-events:none}
+.skip:focus{visibility:visible}
 @media(min-width:740px){
 .hero{grid-template-columns:1.07fr 1fr;gap:2%;padding:28px 0 66px}
 .hero .btn{padding:14px 22px}
@@ -130,7 +130,7 @@ button[aria-pressed=true] small{color:white}
 .slots span{height:25px}
 @media(max-width:440px){.tablewrap{margin-inline:-4vw}.choices{gap:6px}.choices button{padding:9px 12px}.wizard .actions{gap:6px}.wizard .actions button{padding-inline:14px}}
 @media(min-width:1000px) and (max-width:1160px){nav,nav.open{gap:15px}}
-.pricebox{background:#e9eefb;padding:18px 22px;border-radius:8px;margin:22px 0}.pricebox p{margin-bottom:0}.prices{display:grid;gap:12px;grid-template-columns:1fr 1fr;align-items:end;margin:0 0 22px}.prices label{margin:0;min-width:0}.override{border-top:1px solid var(--line);padding:18px 0}.choices{margin-bottom:12px}#editor{margin-bottom:20px}#editor small{margin-top:5px}.prices button{min-height:48px}#review{margin-top:18px}@media(min-width:720px){.prices{grid-template-columns:1fr 1fr 1fr auto}}
+.prices .wide{grid-column:1/-1}.prices select{min-width:0;text-overflow:ellipsis}#meeting{padding:18px 0;border-top:1px solid var(--line)}#meeting .actions{gap:6px}#meeting button{padding-inline:12px}#meeting label.venue{display:flex;align-items:center;gap:12px;min-height:44px;margin:0}#meeting input[type=checkbox]{width:22px;height:22px;margin:0;min-height:0}#meeting [hidden]{display:none}.pricebox{background:#e9eefb;padding:18px 22px;border-radius:8px;margin:22px 0}.pricebox p{margin-bottom:0}.prices{display:grid;gap:12px;grid-template-columns:1fr 1fr;align-items:end;margin:0 0 22px}.prices label{margin:0;min-width:0}.override{border-top:1px solid var(--line);padding:18px 0}.choices{margin-bottom:12px}#editor{margin-bottom:20px}#editor small{margin-top:5px}.prices button{min-height:48px}#review{margin-top:18px}@media(min-width:720px){.prices{grid-template-columns:1fr 1fr 1fr auto}}
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a><header></header><main id="main" tabindex="-1"><p role="status">Loading…</p></main><footer></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script><script src="data.js"></script>
@@ -145,7 +145,7 @@ arrow:'M7 29 29 7M7 7h22v22',menu:'M4 11h28M4 24h28',right:'M12 7l11 11-11 11',
 logo:'M18 31Q12 25 2 26V9q8 0 16 7 8-7 16-7v17q-10-1-16 5V16M7 5q7 2 11 7 4-5 11-7M18 2v5'};
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 36 36"><path d="${icons[k]}"/></svg>`;
 const link=(url,label,c='')=>`<a href="#${esc(url)}" class="${c}">${label}</a>`, btn=(url,label,primary=true)=>link(url,label,'btn'+(primary?' primary':'')),item=(url,label)=>link(url,label+icon('right'),'item'),back=(u,l)=>link(u,'‹ '+l,'back');
-const routes=[['subjects','General subjects','book','Meet on Zoom for AP classes, SAT prep or core subjects.','Browse subjects'],['schools','Your school','school','Find someone who took your class with your teacher.','Find your school'],['projects','Projects and companies','group','Organize tutors, students and sessions in one shared schedule.','Join or create a project']];
+const routes=[['subjects','General subjects','book','Meet online or in person for AP classes, SAT prep or core subjects.','Browse subjects'],['schools','Your school','school','Find someone who took your class with your teacher.','Find your school'],['projects','Projects and companies','group','Organize tutors, students and sessions in one shared schedule.','Join or create a project']];
 const subjects=Object.values(catalog).flat();
 const site='https://000aar0n.github.io/tutoring-prototype/';
 const recovering=location.hash.includes('type=recovery');
@@ -190,10 +190,10 @@ async function sync(){
  account=await result(api.from('profiles').insert({name:String(m.name||'Member').slice(0,100),role}).select().single())
  }
  }
- const [cc,ss,tt]=await Promise.all([rows('companies','id,name,admin_id,rates,project_id'),rows('schools'),rows('tutors','*, tutor_pricing(*), tutor_subjects(*), school_classes(*), availability(*)')]);
+ const [cc,ss,tt]=await Promise.all([rows('companies','id,name,admin_id,rates,project_id,meeting_policy'),rows('schools'),rows('tutors','*, tutor_meetings(settings), tutor_pricing(*), tutor_subjects(*), school_classes(*), availability(*)')]);
  companies=cc;applications=[];
  schools.splice(0,schools.length,...ss);
- people.splice(0,people.length,...tt.map(t=>({id:t.id,name:t.display_name,tutor:{pricing:t.tutor_pricing,grade:t.grade,schoolId:t.school_id,bio:t.bio,paused:t.paused,plan:t.plan,timezone:t.timezone,
+ people.splice(0,people.length,...tt.map(t=>({id:t.id,name:t.display_name,tutor:{meeting:t.tutor_meetings?.settings,pricing:t.tutor_pricing,grade:t.grade,schoolId:t.school_id,bio:t.bio,paused:t.paused,plan:t.plan,timezone:t.timezone,
  subjects:t.tutor_subjects.map(x=>({subject:x.subject,scoreOrGrade:x.score,teacher:t.school_classes.find(c=>c.class_name===x.subject)?.teacher||''})),
  schoolClasses:t.school_classes.map(x=>({className:x.class_name,teacher:x.teacher,grade:x.grade})),
  slots:t.availability.map(x=>slot(x.weekday,x.start_hour)),hoursPerWeek:t.availability.length}})));
@@ -213,7 +213,7 @@ function saveDraft(){
  if(!current)return;
  drafts.set(storageName,draft);clearTimeout(draftTimer);
  const owner=current,payload=structuredClone(draft);
- delete payload.email;delete payload.password;
+ delete payload.email;delete payload.password;if(!safeDraft(payload))return;
  draftTimer=setTimeout(()=>{draftQueue=draftQueue.then(async()=>{
  if(current!==owner)return;
  await result(api.from('profiles').update({draft:{key:storageName,value:payload}}).eq('id',owner));
@@ -238,21 +238,21 @@ async function register(d){
 }
 function accountView(){
  return head(account.name,esc(authUser.email))+'<div class="actions">'+(me()?btn('profile/'+current,'My tutor profile'):btn('apply','Become a tutor'))+btn('projects','Projects',false)+btn('companies','Companies',false)+btn('settings','Account details',false)+link('signout','Sign out','link')+'</div>'+
- '<section><h2>Session requests</h2>'+ (requests.map(r=>'<article><b>'+esc(r.subject)+'</b> · '+(r.requester_id===current?'Sent':'Received')+'<p>'+esc(r.preference||describe(slot(r.weekday,r.start_hour)))+'</p>'+(r.free?'Service hours':'Paid')+'</article>').join('')||'<p>No requests yet.</p>')+'</section>'+
- '<section><h2>Waitlists</h2>'+(waitlists.map(w=>'<article>'+esc(schoolLabel(school(w.school_id)))+' · '+esc(w.subject)+'</article>').join('')||'<p>No waitlist entries.</p>')+'</section>'+
+ '<section><h2>Session requests</h2>'+ (requests.map(requestCard).join('')||'<p>No requests yet.</p>')+'</section>'+
+ '<section><h2>Waitlists</h2>'+(waitlists.map(w=>'<article>'+esc(schoolLabel(school(w.school_id)))+' · '+esc(w.subject)+' · '+formats[w.meeting_mode]+'</article>').join('')||'<p>No waitlist entries.</p>')+'</section>'+
  '<section><h2>Service hours</h2>'+logs.map(l=>'<article>'+esc(l.service_date)+' · '+l.minutes+' minutes · '+(l.verified?'Verified':'Self-reported')+'</article>').join('')+btn('hours','Log service time',false)+'</section>'
 }
 async function submitForm(e){
  e.preventDefault();const f=e.target;
  if(!f.reportValidity())return;
  const fd=new FormData(f),d=Object.fromEntries([...fd].map(([k,v])=>[k,k==='password'?v:v.trim()]));
- await guard(f.querySelector('button.primary'),async()=>{
+ await guard(f.querySelector('button.primary'),async()=>{if(Object.entries(d).some(([k,v])=>['school','name','subject','teacher','when','project','organization','companyName'].includes(k)&&unsafe(v)))throw Error('Remove addresses and contact details.')
  let dest='account',message='Saved.';
  if(page==='forgot'){await result(api.auth.resetPasswordForEmail(d.email,{redirectTo:site}));return go('signin','If an account exists, check your email for the reset link.')}
  if(page==='reset'&&current){await result(api.auth.updateUser({password:d.password}));message='Password updated.'}
  else if(page==='register'){if(!await register(d))return;dest=d.role==='tutor'?'apply':'account';message='Account created.'}
  else if(!current){await result(api.auth.signInWithPassword({email:d.email,password:d.password}));await sync();return go(account.role==='tutor'&&!me()?'apply':'account','Signed in.')}
- else if(['new-company','company-settings','leave'].includes(page))return submitCompany();
+ else if(page==='meeting'){await saveMeeting();dest='profile/'+current;message='Meeting options saved.'}else if(['new-company','company-settings','leave'].includes(page))return submitCompany();
  else if(page==='settings'){await result(api.from('profiles').update({name:d.name,role:d.role}).eq('id',current))}
  else if(page==='hours'){await result(api.from('service_hours').insert({minutes:+d.minutes,service_date:d.day}));message='Time logged as self-reported.'}
  else if(page==='create'){dest='project/'+await rpc('start_project',{title:d.project,org:d.organization});message='Project created.'}
@@ -260,17 +260,17 @@ async function submitForm(e){
  else if(page==='manage'){await result(api.from('projects').update({name:d.project,organization:d.organization}).eq('id',arg).select('id').single());dest='project/'+arg}
  else if(page==='session'){
  const when=new Date(d.date+'T'+d.time);
- await rpc('schedule_session',{pid:arg,topic:d.subject,starts:when.toISOString(),location_name:d.place,tutor:d.tutor,students:fd.getAll('students')});
+ await rpc('schedule_session',{pid:arg,topic:d.subject,starts:when.toISOString(),location_name:d.place==='Online'&&d.meetingLink?d.meetingLink:d.place,tutor:d.tutor,students:fd.getAll('students')});
  dest='project/'+arg+'/week/'+d.date;message='Session scheduled.'
  }else if(page==='request'){
  let sid=null;
  if(extra&&arg==='school')sid=person(extra).tutor.schoolId;
  else if(d.track==='school')sid=schools.find(s=>norm(schoolLabel(s))===norm(d.school))?.id||await rpc('find_school',{label:d.school});
  if(sid&&school(sid)?.status!=='live'){
- await result(api.from('waitlists').insert({school_id:sid,subject:d.subject,preference:extra?describe(d.when):d.when}));message='You’re on the waitlist.'
+ await result(api.from('waitlists').insert({meeting_mode:d.meetingMode,school_id:sid,subject:d.subject,preference:extra?describe(d.when):d.when}));message='You’re on the waitlist.'
  }else{
  let [day,hour]=extra?d.when.split('-').map(Number):[null,null];
- await result(api.from('session_requests').insert({tutor_id:extra||null,subject:d.subject,school_id:sid,teacher:d.teacher||null,free:d.rate==='Free service session',weekday:day,start_hour:hour,preference:extra?null:d.when}));message='Request saved. A booking is not confirmed yet.'
+ await result(api.from('session_requests').insert({meeting_mode:d.meetingMode,tutor_id:extra||null,subject:d.subject,school_id:sid,teacher:d.teacher||null,free:d.rate==='Free service session',weekday:day,start_hour:hour,preference:extra?null:d.when}));message='Request saved. A booking is not confirmed yet.'
  }
  }else return;
  await sync();go(dest,message)
@@ -290,7 +290,7 @@ async function start(){
  }catch(e){main.innerHTML=empty('Connection unavailable',esc(tell(e)),'<button id="retry">Retry</button>');$('#retry').onclick=()=>location.reload()}
 }
 
-function home(){return `<div class="hero"><div><h1>Your tutor had<br>your teacher.</h1><p class="lead">Learn from a student one or two years ahead of you. Meet online for any subject or find a tutor at your school.</p><div class="actions">${btn('schools','Find my school')}${btn('subjects','Browse subjects',false)}</div></div><img src="study.webp" width="1400" height="1037" fetchpriority="high" alt="Two students working through a math problem together"></div>
+function home(){return `<div class="hero"><div><h1>Your tutor had<br>your teacher.</h1><p class="lead">Learn from a student one or two years ahead of you. Meet online or find a tutor near your school or neighborhood.</p><div class="actions">${btn('find','Find a tutor')}${btn('subjects','Browse subjects',false)}</div></div><img src="study.webp" width="1400" height="1037" fetchpriority="high" alt="Two students working through a math problem together"></div>
 <div class="grid">${routes.map(([u,l,i,d,c])=>link(u,`<div class="row">${icon(i)}${icon('arrow')}</div><h2>${l}</h2><p>${d}</p><b class="blue">${c}</b>`,'route')).join('')}</div>
 <div class="band row"><div><h2>Need a free session?</h2>Some tutors give their time for community service.</div>${btn('service','How free sessions work',false)}</div>`}
 const head=(h,p='')=>`<h1>${esc(h)}</h1>${p?`<p class="lead">${p}</p>`:''}`;
@@ -300,19 +300,19 @@ const t=norm(q), aliases=['calc ab','calc bc','bio','chem','physics','apush','wo
 if(isSchool)return schools.filter(s=>norm(schoolLabel(s)).includes(t)).map(s=>item('school/'+enc(s.id),`<span>${esc(schoolLabel(s))}<small>${s.status==='live'?'View classes':'Waitlist'}</small></span>`)).join('')+empty(t?'Don’t see your school?':'Is your school missing?','Join the waitlist or be the first tutor at your school.',btn('request/school/'+enc(q),'Join the waitlist')+btn('apply/'+enc(q),'Be the first tutor at your school',false));
 let custom=[...new Set(people.filter(x=>x.tutor&&!x.tutor.paused).flatMap(x=>x.tutor.subjects.map(y=>y.subject)).filter(x=>!subjects.includes(x)))];let lists=Object.entries({...catalog,'Other classes':custom}).map(([k,arr])=>{let matches=arr.filter(s=>norm(s+' '+(aliases[subjects.indexOf(s)]||'')).includes(t.replace(/^ap /,''))&&(!t.startsWith('ap ')||s.startsWith('AP')));return matches.length?`<div><h2>${k}</h2>${matches.map(s=>item('subject/'+enc(s),esc(s))).join('')}</div>`:''}).join('');
 return lists?`<div class="split">${lists}</div>`:empty('No matching subjects','Try a shorter search or tell us what you want to study.',btn('request','Request a session'))}
-function browse(){let s=page==='schools';return head(s?'Your tutor had your teacher.':'General subjects',s?'Search by school or city. Meet in person or on Zoom.':'Meet on Zoom from anywhere.')+`<label>${s?'School or city':'Subject'}<input id="search" type="search" name="search" autocomplete="off" placeholder="${s?'Enter a school or city…':'Try AP Biology or SAT Math…'}" value="${esc(arg)}"></label><div id="results" aria-live="polite">${directory(arg)}</div>`}
+function browse(){let s=page==='schools';return head(s?'Your tutor had your teacher.':'General subjects',s?'Search by school or city.':'Meet online or in person.')+btn('find','Find tutors by location',false)+`<label>${s?'School or city':'Subject'}<input id="search" type="search" name="search" autocomplete="off" placeholder="${s?'Enter a school or city…':'Try AP Biology or SAT Math…'}" value="${esc(arg)}"></label><div id="results" aria-live="polite">${directory(arg)}</div>`}
 function roster(){
-let local=page==='school',s=local&&school(arg),label=local&&s?schoolLabel(s):arg;
-if(local?!s:!subjects.includes(arg)&&!people.some(x=>x.tutor?.subjects.some(y=>y.subject===arg)))return missing();
-let top=back(local?'schools':'subjects',local?'Your school':'General subjects')+head(label,local?'Meet in person or on Zoom.':'Meet on Zoom.');
+let all=page==='find',local=page==='school',s=local&&school(arg),label=all?'Find a tutor':local&&s?schoolLabel(s):arg;
+if(!all&&(local?!s:!subjects.includes(arg)&&!people.some(x=>x.tutor?.subjects.some(y=>y.subject===arg))))return missing();
+let top=(all?'':back(local?'schools':'subjects',local?'Your school':'General subjects'))+head(label,'Search by neighborhood, city or school. Online tutors are available everywhere.');
 if(local&&s.status!=='live')top+=empty('This school is on the waitlist.','Request a class or help start tutoring here.',btn('request/school/'+enc(label),'Join the waitlist')+btn('apply/'+enc(label),'Be the first tutor at your school',false));
 if(local&&s.status!=='live'&&!people.some(x=>x.tutor?.schoolId===arg&&x.tutor.schoolClasses.length&&!x.tutor.paused))return top;
-let r='request/'+(local?'school':'general')+'/'+enc(label);
-let cards=people.filter(u=>priceMatch(u.tutor,local)).sort((a,b)=>(order?(order==='desc'?-1:1)*(cardPrice(a.tutor,local)-cardPrice(b.tutor,local)):0)||a.name.localeCompare(b.name)).map(({id,name,tutor:t})=>{
-let match=t.subjects.find(x=>x.subject===arg);
+let r='request/'+(local?'school':'general')+'/'+enc(all?chosen:label);
+let cards=people.filter(u=>priceMatch(u.tutor,local)).sort((a,b)=>(order?(order==='desc'?-1:1)*(cardPrice(a.tutor,local)-cardPrice(b.tutor,local)):areaRank(b.tutor)-areaRank(a.tutor))||a.name.localeCompare(b.name)).map(({id,name,tutor:t})=>{
+let match=all?bestSubject(t):t.subjects.find(x=>x.subject===arg);
 if(local?t.schoolId!==arg||!t.schoolClasses.length:!match)return '';
-return `<article><h2>${link('profile/'+enc(id),esc(name),'link')}</h2>${esc(school(t.schoolId)?.name)} · Grade ${esc(t.grade)} · ${esc(summarize(t.slots)||t.hoursPerWeek+' hr/week')} (${esc(t.timezone)})<p>${local?t.schoolClasses.map(x=>[x.className,x.teacher,x.grade,quote(t,x.className,true)].map(esc).join(' · ')).join('<br>'):esc(arg+' · '+match.scoreOrGrade)}</p><p>${esc(t.bio)}</p><p>${affiliation(t)}${local?'':' · '+esc(quote(t,arg))}</p>${t.slots?.length?btn(r+'/'+enc(id),'Request this tutor'):btn('profile/'+enc(id),'View profile')}</article>`}).join('');
-return top+filterBar()+priceFilter()+'<div id="listings" aria-live="polite">'+(cards||empty(mode||extra||budget||freeFilter?'No tutors match these filters.':'No tutors listed yet.','You can still request a session or apply to teach.',btn(r,'Request a session')+btn('apply/'+(local?enc(label):''),'Become a tutor',false)))+'</div>'}
+return `<article><h2>${link('profile/'+enc(id),esc(name),'link')}</h2>${esc(school(t.schoolId)?.name)} · Grade ${esc(t.grade)} · ${esc(summarize(t.slots)||t.hoursPerWeek+' hr/week')} (${esc(t.timezone)})<p>${local?t.schoolClasses.map(x=>[x.className,x.teacher,x.grade,quote(t,x.className,true)].map(esc).join(' · ')).join('<br>'):esc(match.subject+' · '+match.scoreOrGrade)}</p><p>${esc(t.bio)}</p><p><strong>${esc(meetingLabel(effective(t)))}</strong></p><p>${affiliation(t)}${local?'':' · '+esc(quote(t,match.subject))}</p>${id!==current&&t.slots?.length?btn((all?'request/general/'+enc(match.subject):r)+'/'+enc(id),'Request this tutor'):btn('profile/'+enc(id),'View profile')}</article>`}).join('');
+return top+priceFilter()+'<div id="listings" aria-live="polite">'+(cards||empty(near||delivery||campus||chosen||mode||extra||budget||freeFilter?'No tutors match these filters.':'No tutors listed yet.','You can still request a session or apply to teach.',btn(r,'Request a session')+btn('apply/'+(local?enc(label):''),'Become a tutor',false)))+'</div>'}
 
 const field=(n,l,t='text',v='',optional=false,hint='')=>{
 let attrs=`name="${n}" ${optional?'':'required'} aria-describedby="err-${n}"`;
@@ -323,19 +323,20 @@ const form=(fields,action)=>`<form method="post">${fields}<button class="primary
 function request(){
 if(extra)return tutorRequest(person(extra));
 let local=arg==='school',target=person(extra),options=[['general','General subjects'],['school','Your school']];
-return head('Request a session',target?'Preferred tutor: '+esc(target.name):'Choose a subject or ask for a class at your school.')+form(identity+field('track','Tutoring',options,arg)+`<div id="local" ${local?'':'hidden'}>${field('school','School and city','text',local?mode:'',true,'Schools that aren’t live go on the waitlist.')}${field('teacher','Teacher (optional)','text','',true)}</div>`+field('subject','Subject or class','text',local?'':mode)+field('when','When are you free?')+field('rate','Session type',['Paid','Free service session'],arg==='free'?'Free service session':'Paid'),'Send request',true)}
+return head('Request a session',target?'Preferred tutor: '+esc(target.name):'Choose a subject or ask for a class at your school.')+form(formatField()+identity+field('track','Tutoring',options,arg)+`<div id="local" ${local?'':'hidden'}>${field('school','School and city','text',local?mode:'',true,'Schools that aren’t live go on the waitlist.')}${field('teacher','Teacher (optional)','text','',true)}</div>`+field('subject','Subject or class','text',local?'':mode)+field('when','When are you free?')+field('rate','Session type',['Paid','Free service session'],arg==='free'?'Free service session':'Paid'),'Send request',true)}
 function projectList(){return head('Projects and companies','Projects organize schedules. Companies set tutor rates.')+'<div class="actions">'+btn('companies','Browse companies',false)+btn('new-company','Create a company',false)+'</div>'+'<section><h2>Scheduling projects</h2></section>'+`<div class="actions">${btn('create','Create a project')}${btn('join','Join with a code',false)}</div>`+(projects.length?projects.map(p=>item('project/'+enc(p.id),`<span>${esc(p.name)}<small>${esc(p.organization)}</small></span>`)).join(''):empty('No projects here yet.','Create a project to get an invite code. Share the code with people you want to invite.',''))}
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),shift=(d,i)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+i,12),fmt=d=>d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}),who=id=>esc(person(id)?.name);
 function project(p){
 if(!p||page==='session'&&!p.admin)return missing();
 let base='project/'+enc(p.id),members=p.members.map(m=>[m.personId,(person(m.personId)?.name||'Member')+' ('+m.role+')']),list=mode==='list',day=new Date(extra+'T12:00');if(isNaN(day))day=new Date();
 let start=shift(day,-((day.getDay()+6)%7)),week=i=>base+'/week/'+dateKey(shift(start,i*7));
-if(page==='session')return back(base,'Project')+head('Add a session')+(members.length<2?empty('Add another member first.','A session needs a tutor and at least one student.',btn(base,'View invite code')):form(pair(field('date','Date','date'),field('time','Local time','time'))+field('subject','Subject')+field('tutor','Tutor',members)+field('students','Students',members.slice(1), '',false,'Select one or more students.')+field('place','Zoom link or location'),'Save session'));
+if(page==='session')return back(base,'Project')+head('Add a session')+(members.length<2?empty('Add another member first.','A session needs a tutor and at least one student.',btn(base,'View invite code')):form(pair(field('date','Date','date'),field('time','Local time','time'))+field('subject','Subject')+field('tutor','Tutor',members)+field('students','Students',members.slice(1), '',false,'Select one or more students.')+field('place','Meeting type',['Online',...Object.values(venues)])+'<div id="video">'+field('meetingLink','Meeting link (optional)','url','',true,'Zoom, Google Meet or Microsoft Teams')+'</div><p>'+safety+'</p>','Save session'));
 let sessions=[...p.sessions].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 function entry(s){let d=new Date(s.date+'T'+s.time);return `<div class="session"><b>${list?d.toLocaleDateString()+' ':''}${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b><br>${esc(s.subject)}<br>Tutor: ${who(s.tutorId)}<br>Students: ${s.studentIds.map(who).join(', ')}<br>${/^https:\/\//i.test(s.place)?`<a class="link" href="${esc(s.place)}" rel="noreferrer" target="_blank">Open meeting</a>`:esc(s.place)}</div>`}
 return back('projects','Projects and companies')+head(p.name,esc(p.organization))+`${p.admin?`<div class="row"><span>Invite code <b translate="no">${esc(p.code)}</b></span>${btn('session/'+enc(arg),'Add a session')}</div>`:''}<p>Times are shown in your time zone.</p>
 <section><div class="row"><h2>Schedule</h2><div class="actions">${btn(week(0),'Week',!list)}${btn(base+'/list','List',list)}</div></div>${list?sessions.map(entry).join('')||'<p>No sessions scheduled.</p>':`<div class="row">${link(week(-1),'‹ Previous','link')}<b>${start.getFullYear()}</b>${link(week(1),'Next ›','link')}</div><div class="week">${Array.from({length:7},(_,i)=>{let d=shift(start,i);return `<div class="day"><b>${fmt(d)}</b>${sessions.filter(s=>s.date===dateKey(d)).map(entry).join('')||'<small>No sessions</small>'}</div>`}).join('')}</div>`}</section><section><div class="row"><h2>Members</h2>${p.admin?btn('manage/'+enc(arg),'Edit project',false):''}</div>${p.members.map(m=>`<article class="row">${who(m.personId)}<span>${esc(m.role)}</span></article>`).join('')}</section>`}
-const rules=['Work through problems together. Tutors can explain a method or review an attempt. Students do their own homework.','No test answers, impersonation or graded work done for someone else.','Keep personal details out of public profiles. Arrange in-person sessions in a supervised space.','For each session, choose pay or service hours. The same hour can’t count as both.'];
+const safety='Meet in public or with a parent or guardian present. Never post home addresses or contact details. Arrange the exact spot privately after acceptance.';
+const rules=['Work through problems together. Tutors can explain a method or review an attempt. Students do their own homework.','No test answers, impersonation or graded work done for someone else.',safety,'For each session, choose pay or service hours. The same hour can’t count as both.'];
 function info(){
 if(page==='service')return head('Free sessions','If paying isn’t an option, choose a free service session on your request.')+`<p>Tutors decide session by session whether to take pay or volunteer. Availability depends on who opts in.</p><p>Log time in My account. Entries are self-reported. Schools and nonprofits decide which hours they accept.</p>`+btn('request/free','Request a free session');
 if(page==='rules')return head('Tutoring rules')+rules.map(r=>`<article>${r}</article>`).join('');
@@ -344,12 +345,12 @@ function missing(){return empty('Page unavailable','Check the address or return 
 function view(){
 let p=page==='join'?null:projects.find(p=>p.id===arg);if(page==='member'&&!p)return missing();
 if(current&&['signin','register','confirm'].includes(page))return accountView();
-if(!current&&['account','settings','edit','rates','new-company','leave','company-settings','project','join','create','manage','session','hours','request','reset'].includes(page))return signInView();
+if(!current&&['meeting','account','settings','edit','rates','new-company','leave','company-settings','project','join','create','manage','session','hours','request','reset'].includes(page))return signInView();
 switch(page){
 case 'companies':return companyDirectory();
 case 'company':return companyPage(company(arg));
 case 'new-company':case 'company-settings':case 'leave':return companyEditor();
-case 'account':return accountView();
+case 'meeting':return meetingPage();case 'account':return accountView();
 case 'hours':return head('Log service time','Self-reported hours are not verified by a school or nonprofit.')+form(field('day','Date','date')+field('minutes','Minutes','number').replace('max="168"','max="1440"'),'Log time');
 case 'settings':return head('Account details')+form(field('name','Name','text',account.name)+field('role','Main role',roles,account.role),'Save changes')+link('forgot','Reset password','link');
 case 'manage':return p?.admin?head('Edit project')+form(field('project','Project name','text',p.name)+field('organization','Organization','text',p.organization),'Save project'):missing();
@@ -357,7 +358,7 @@ case 'confirm':case 'forgot':case 'register':case 'reset':return signInView();
 
 case 'home':return home();
 case 'schools':case 'subjects':return browse();
-case 'school':case 'subject':return roster();
+case 'find':case 'school':case 'subject':return roster();
 case 'request':return request();
 case 'signin':case 'signout':return signInView();case 'rates':case 'edit':case 'apply':return apply();case 'profile':return profile();
 case 'projects':return projectList();
@@ -385,9 +386,129 @@ if(f.elements.track){let sync=()=>{let local=f.elements.track.value==='school';$
 if(f.elements.students){let st=f.elements.students;st.multiple=true;st.size=4;f.elements.tutor.onchange=()=>{st.replaceChildren(...[...f.elements.tutor.options].filter(o=>o.value!==f.elements.tutor.value).map(o=>o.cloneNode(true)))}}
 }
 if(page==='faq')document.querySelectorAll('details').forEach((d,i)=>d.ontoggle=()=>{if(!d.isConnected||!/^#faq(?:\/|$)/.test(location.hash))return;if(d.open){document.querySelectorAll('details').forEach(x=>{if(x!==d)x.open=false});history.replaceState(null,'','#faq/'+i)}else if(location.hash==='#faq/'+i)history.replaceState(null,'','#faq')});
-wireTutors();wirePricing();main.focus({preventScroll:true});scrollTo(0,0)}
+wireTutors();wirePricing();wireMeetings();main.focus({preventScroll:true});scrollTo(0,0)}
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 document.addEventListener('click',e=>{let a=e.target.closest('a');if(!a)return;if(a.hash===location.hash&&a.hash!=='#main'){e.preventDefault();if(!dirty||confirm('Discard your unsaved changes?'))render();return}if(a.hash==='#main'){e.preventDefault();main.focus()}else if(dirty&&a.hash&&!confirm('Discard your unsaved changes?'))e.preventDefault()});
+
+const formats={online:'Online',person:'In person',both:'Online + in person'};
+const venues={school:'School',library:'Public library',cafe:'Coffee shop',guardian:'With a parent or guardian present'};
+const ranges=['Within my neighborhood','Up to 1 mile','Up to 3 miles','Up to 5 miles','Up to 10 miles','Up to 20 miles','Anywhere in my city'];
+const online={mode:'online'},effective=t=>pricingCompany(t)?.meeting_policy||t?.meeting||online;
+const meetingLabel=m=>formats[m.mode]+(m.area?', '+m.area+', '+m.city:'');
+const unsafe=v=>/@|https?:|www\.|\w+\.(com|org|net|edu|io|me|us|co)\b|(?:\d[-+\s().]*){7}|\d+\s+(?:[\w .-]+\s+)?(?:street|st|avenue|ave|road|rd|dr|drive|lane|ln|place|pl|blvd|way|court|ct|broadway|boulevard|terrace|parkway|circle|trail|square)\b|\b(?:apt|apartment|suite|unit)[ #.]*\d/i.test(v||'');
+const validArea=v=>/^\p{L}[\p{L}\p{M} .’'-]{0,63}$/u.test(v.trim())&&!unsafe(v);
+function safeDraft(d){
+ return ![d.name,d.school,d.grade,d.bio,d.custom,d.text,d.pricing?.companyName,...d.courses.flatMap(c=>[c.subject,c.teacher,c.score])].some(unsafe)&&
+ [d.meeting?.city,d.meeting?.area].every(v=>!v||validArea(v))
+}
+function meetingInfo(m){
+ return '<p><b>'+esc(meetingLabel(m))+'</b></p>'+(m.area?'<p>'+m.venues.map(k=>k==='guardian'?'Student’s home with a parent or guardian present':venues[k]).concat(m.range).filter(Boolean).join(' · ')+'</p><p><small>'+safety+'</small></p>':'')
+}
+function profileMeeting(t,owner){
+ const c=pricingCompany(t);
+ return '<section><h2>How we meet</h2>'+meetingInfo(effective(t))+(c?.meeting_policy?'<p>'+esc(c.name)+' sets meeting options for its tutors.</p>':owner?btn('meeting','Edit meeting options',false):'')+'</section>'
+}
+function companyPolicy(c){
+ return '<h2>Meeting options</h2>'+(c.meeting_policy?meetingInfo(c.meeting_policy)+'<p>These options apply to all company tutors.</p>':'<p>Each tutor chooses how to meet.</p>')
+}
+function policyEditor(m=online,companyEdit=true){
+ const kind=m?.mode||'own';
+ return `<section id="meeting" data-mode="${kind}"><h2>${companyEdit?'How company tutors meet':'How do you meet?'}</h2>
+ <div class="actions choices">${Object.entries(companyEdit?{own:'Tutors choose',...formats}:formats).map(([key,label])=>`<button type="button" data-delivery="${key}" aria-pressed="${key===kind}">${key==='both'?'Both':label}</button>`).join('')}</div>
+ <div id="areaFields" ${m?.area?'':'hidden'}><p>${safety}</p><small>Only your city and area will appear as your location.</small>
+ ${pair(field('city','City','text',m?.city||'',true,'For example, NYC'),field('area','Neighborhood or area','text',m?.area||'',true,'Upper East Side or near Dalton'))}
+ <details ${companyEdit||page==='meeting'?'open':''}><summary>Meeting places and travel (optional)</summary>
+ ${Object.entries(venues).map(([k,label])=>`<label class="venue"><input type="checkbox" name="venue" value="${k}" ${m?.venues?.includes(k)?'checked':''}>${k==='guardian'?'Student’s home with a parent or guardian present':label}</label>`).join('')}
+ ${field('travel','Travel range',[['','No range listed'],...ranges],m?.range||'',true)}</details></div></section>`
+}
+function signupMeeting(){
+ const c=pricingCompany(me()?.tutor)||(draft.pricing.choice==='join'&&draft.pricing.preview);
+ return '<div id="signupMeeting">'+(c?.meeting_policy?companyPolicy(c):policyEditor(draft.meeting||online,false))+'</div>'
+}
+function refreshPolicy(){
+ if($('#signupMeeting')){$('#signupMeeting').outerHTML=signupMeeting();bindPolicy()}
+}
+function readMeeting(validate=true){
+ const el=$('#meeting');if(!el)return online;
+ const mode=el.dataset.mode;
+ if(mode==='own')return null;
+ if(mode==='online')return online;
+ const city=$('[name=city]').value.trim(),area=$('[name=area]').value.trim();
+ if(validate&&(!validArea(city)||!validArea(area)))throw Error('Enter both a city and an area. Use letters only, without street numbers or contact details.');
+ return {mode,city,area,venues:[...el.querySelectorAll(':checked[name=venue]')].map(i=>i.value),range:$('[name=travel]').value}
+}
+function bindPolicy(){
+ const el=$('#meeting');if(!el)return;
+ function changed(){
+  if($('#wizard')){draft.meeting=readMeeting(false);saveDraft()}else dirty=true
+ }
+ el.oninput=changed;
+ el.querySelectorAll('[data-delivery]').forEach(b=>b.onclick=()=>{
+  el.dataset.mode=b.dataset.delivery;
+  el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  $('#areaFields').hidden=['online','own'].includes(el.dataset.mode);changed()
+ })
+}
+function meetingPage(){
+ const t=me()?.tutor;if(!t||pricingCompany(t)?.meeting_policy)return missing();
+ return back('profile/'+current,'My profile')+head('Meeting options')+form(policyEditor(effective(t),false),'Save meeting options')
+}
+async function saveMeeting(){
+ const settings=readMeeting(),table=api.from('tutor_meetings');
+ await result((me().tutor.meeting?table.update({settings}).eq('tutor_id',current):table.insert({settings})).select('settings').single());
+ drafts.clear()
+}
+function formatField(t){
+ const m=t?effective(t):{mode:'both'};
+ const options=['online','person'].filter(k=>m.mode==='both'||m.mode===k).map(k=>[k,formats[k]]);
+ return field('meetingMode','How would you like to meet?',options,delivery==='person'||delivery==='both'?'person':'online')+(t&&m.area?meetingInfo(m):m.mode==='online'?'':'<small>'+safety+'</small>')
+}
+function requestCard(r){
+ const tutor=r.tutor_id===current,shared=tutor?r.tutor_contact:r.requester_contact;
+ const action=(op,label)=>`<button data-request="${r.id}" data-op="${op}">${label}</button>`;
+ return `<article><b>${esc(r.subject)}</b> · ${tutor?'Received':'Sent'} · ${r.status}
+ <p>${esc(r.preference||describe(slot(r.weekday,r.start_hour)))} · ${formats[r.meeting_mode]} · ${r.free?'Service hours':'Paid'}</p>
+ ${r.status==='pending'&&tutor?action('accepted','Accept')+action('declined','Decline'):''}
+ ${r.status==='accepted'?'<p>Only exchange email if you both agree. Involve a parent or guardian before sharing. Never send your home address.</p>'+action(shared?'stop':'share',shared?'Stop sharing':'Share my account email')+(r.tutor_contact&&r.requester_contact?action('contact','Show email'):''):''}<p role="status"></p></article>`
+}
+function wireMeetings(){
+ bindPolicy();
+ if($('#video'))$('[name=place]').onchange=e=>{$('#video').hidden=$('[name=meetingLink]').disabled=e.target.value!=='Online'};
+ main.querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>guard(b,async()=>{
+  const operation=b.dataset.op,value=await rpc('request_action',{rid:b.dataset.request,operation});
+  if(operation==='contact'){b.parentElement.querySelector('[role=status]').textContent=value||'No confirmed email.';return}
+  await sync();render()
+ }))
+}
+
+let near='',delivery='',campus='',chosen='';
+function locationFilters(){
+ const courses=[...new Set([...subjects,...people.flatMap(u=>u.tutor.subjects.map(x=>x.subject))])].sort();
+ return `<label class="wide">City, neighborhood or school<input name="near" type="search" autocomplete="off" value="${esc(near)}" placeholder="Upper East Side, NYC or near Dalton"></label>`+
+ field('delivery','Meet',[['','Any format'],['online','Online'],['person','In person'],['both','Both formats']],delivery,true)+
+ (page==='find'?field('chosen','Subject',[['','All subjects'],...courses],chosen,true):'')+
+ (page!=='school'?field('campus','Tutor’s school',[['','All schools'],...schools.map(s=>[s.id,schoolLabel(s)])],campus,true):'')
+}
+function readFilters(f){
+ near=f.elements.near.value;delivery=f.elements.delivery.value;
+ campus=f.elements.campus?.value||'';chosen=f.elements.chosen?.value||''
+}
+function bestSubject(t){
+ return chosen?t.subjects.find(c=>c.subject===chosen):t.subjects.slice().sort((a,b)=>amount(t,a.subject)-amount(t,b.subject))[0]
+}
+// Rank explicit area matches without storing coordinates or estimating mileage.
+function areaRank(t){
+ const m=effective(t);if(!near.trim()||m.mode==='online')return 0;
+ const clean=x=>norm(x).normalize('NFD').replace(/\p{M}/gu,'').replace(/^near /,'').replace(/\bnew york( city)?\b/g,'nyc');
+ const area=clean(m.area),city=clean(m.city),name=clean(schoolLabel(school(t.schoolId)));
+ const terms=clean(near).split(',').map(x=>x.trim()).filter(Boolean);
+ return terms.reduce((rank,q)=>Math.min(rank,area===q?5:area.includes(q)||name.includes(q)?4:city.includes(q)||clean(m.area+' '+m.city).includes(q)?2:0),terms.length?5:0)
+}
+function placeMatch(t){
+ if(page!=='school'&&campus&&t.schoolId!==campus)return false;
+ const m=effective(t),person=m.mode!=='online'&&(!near.trim()||areaRank(t)>0),remote=m.mode!=='person';
+ return delivery==='both'?person&&remote:delivery==='person'?person:delivery==='online'?remote:remote||person
+}
 window.onhashchange=render;
 // Prices are integer US cents. A company membership has no individual price.
 let companies=[],applications=[],budget='',order='',freeFilter='',pricingState;
@@ -421,31 +542,32 @@ function profilePrices(t){
  return `<div class="pricebox"><strong>${affiliation(t)}</strong><p>${t.plan==='Service hours'?'Free service sessions':rateSummary(r)}${t.plan==='Both'?'<br>Free service sessions available':''}</p></div>`
 }
 function cardPrice(t,local){
- return local?Math.min(...t.schoolClasses.map(x=>amount(t,x.className,true)??Infinity)):amount(t,arg)??Infinity
+ return local?Math.min(...t.schoolClasses.map(x=>amount(t,x.className,true)??Infinity)):amount(t,page==="find"?bestSubject(t)?.subject||"":arg)??Infinity
 }
 function priceMatch(t,local){
- if(!t||t.paused||!matchesTime(t)||local&&!t.schoolClasses.length)return false;
+ if(!t||!placeMatch(t)||t.paused||!matchesTime(t)||local&&!t.schoolClasses.length)return false;
  if(freeFilter==='free')return t.plan!=='Paid';
  if(freeFilter==='paid'&&t.plan==='Service hours')return false;
  return budget===''||cardPrice(t,local)<=Math.round(Number(budget)*100)
 }
 function priceFilter(){
- return `<form id="filters" class="prices"><label>Max per hour ($)<input name="budget" type="number" min="0" step=".01" inputmode="decimal" value="${esc(budget)}" placeholder="Any price…"></label>${field('kind','Sessions',[['','All sessions'],['free','Free available'],['paid','Paid available']],freeFilter,true)}${field('sort','Sort by',[['','Name'],['asc','Price: low to high'],['desc','Price: high to low']],order,true)}<button>Apply filters</button></form>`
+ return `<form id="filters" class="prices">${locationFilters()}${filterBar()}<label>Max per hour ($)<input name="budget" type="number" min="0" step=".01" inputmode="decimal" value="${esc(budget)}" placeholder="Any price…"></label>${field('kind','Sessions',[['','All sessions'],['free','Free available'],['paid','Paid available']],freeFilter,true)}${field('sort','Sort by',[['','Closest area'],['asc','Price: low to high'],['desc','Price: high to low']],order,true)}<button type="button" id="clearFilters">Clear filters</button></form>`
 }
 function filterControls(){
  const f=$('#filters');if(!f)return;
  function update(e){
   e.preventDefault();
-  const vals=['day','hour','budget','sort','kind'].map(k=>enc($('[name='+k+']').value));
+  readFilters(f);const vals=['day','hour','budget','sort','kind'].map(k=>enc($('[name='+k+']').value));
   history.replaceState(null,'','#'+page+'/'+enc(arg)+'/'+vals.join('/'));render()
  }
  f.onsubmit=update;
- for(const key of ['day','hour','sort','kind'])$('[name='+key+']').onchange=update;
- f.elements.budget.oninput=()=>{
+  $('#clearFilters').onclick=()=>{near=delivery=campus=chosen='';go(page+(arg?'/'+enc(arg):''))};
+  for(const key of ['day','hour','sort','kind','delivery','campus','chosen'])if($('[name='+key+']'))$('[name='+key+']').onchange=update;
+ f.elements.near.oninput=f.elements.budget.oninput=()=>{
   const limit=f.elements.budget.value;
   if(!f.elements.budget.validity.valid)return;
 
-  budget=limit;
+  readFilters(f);budget=limit;
   const el=document.createElement('div');el.innerHTML=roster();
   $('#listings').replaceChildren(...el.querySelector('#listings').childNodes);
   history.replaceState(null,'','#'+page+'/'+enc(arg)+'/'+[mode,extra,budget,order,freeFilter].map(enc).join('/'))
@@ -485,7 +607,7 @@ function affiliationEditor(m){
  m.choice==='independent'&&draft.plan==='Service hours'?'<p>Free service sessions only.</p>':rateEditor(m,m.choice==='create'))
 }
 function previewCompany(m){
- return m.preview?`<div class="notice"><b>${esc(m.preview.name)}</b><p>${rateSummary(m.preview.rates)}</p>Saving confirms these rates and adds you to the schedule. You can leave pricing later without leaving the project.</div>`:''
+ return m.preview?`<div class="notice"><b>${esc(m.preview.name)}</b><p>${rateSummary(m.preview.rates)}</p>${companyPolicy(m.preview)}Saving confirms these rates and adds you to the schedule. You can leave pricing later without leaving the project.</div>`:''
 }
 function pricingStep(){
  const m=draft.pricing??=priceModel(me()?.tutor.pricing?.rates);
@@ -514,10 +636,10 @@ function connectEditor(m,draw,changed=()=>{}){
   let match=name.match(/^(subject|price)(\d+)$/);
   if(match)m.overrides[+match[2]][match[1]]=value;
   else m[name]=value;
-  if(name==='invite'){delete m.preview;$('#review').innerHTML=''}
+  if(name==='invite'){delete m.preview;$('#review').innerHTML='';refreshPolicy()}
   if(name==='style'&&value==='subjects'&&!m.overrides.length)m.overrides.push({subject:'',price:''});
   if(name==='choice'&&value==='independent'&&m.style==='subjects')m.style='one';
-  if(name==='style'||name==='choice')redraw();else{payout();changed()}
+  if(name==='choice')refreshPolicy();if(name==='style'||name==='choice')redraw();else{payout();changed()}
  };
  el.onclick=e=>{
   const b=e.target;
@@ -529,9 +651,9 @@ function connectEditor(m,draw,changed=()=>{}){
    if(!code||!/^\w{8}(-\w{4}){3}-\w{12}$/.test(code))throw Error('Enter the full company invite code.');
    const id=await rpc('preview_code',{invitation:code});
    if(!id)throw Error('Check the company code. A scheduling code won’t change pricing.');
-   const c=await result(api.from('companies').select('id,name,rates').eq('id',id).single());
+   const c=await result(api.from('companies').select('id,name,rates,meeting_policy').eq('id',id).single());
    if(code!==m.invite.trim())return;
-   m.preview={...c,code};$('#review').innerHTML=previewCompany(m);changed()
+   m.preview={...c,code};$('#review').innerHTML=previewCompany(m);changed();refreshPolicy()
   })
  };
  payout()
@@ -546,12 +668,12 @@ function companyPage(c){
  const admin=c.admin_id===current,group=projects.find(p=>p.id===c.project_id);
  const roster=people.filter(u=>!u.tutor?.paused&&u.tutor?.pricing?.company_id===c.id);
  const pending=applications.find(a=>a.tutor_id===current);
- return back('companies','Companies')+head(c.name)+`<h2>Hourly rates</h2><p>${rateSummary(c.rates)}</p>`+
+ return back('companies','Companies')+head(c.name)+`<h2>Hourly rates</h2><p>${rateSummary(c.rates)}</p>${companyPolicy(c)}`+
  (admin?`<div class="notice">Company invite code <b translate="no">${esc(c.code)}</b><p>Use this code to join for pricing. A project invite only gives access to scheduling.</p>${btn('company-settings/'+c.id,'Company settings',false)}</div>`:'')+
  (me()&&!pricingCompany(me().tutor)?pending?`<p>Waiting for ${esc(company(pending.company_id)?.name)} to approve your request.</p><button data-withdraw="${current}" data-cid="${pending.company_id}">Withdraw request</button>`:
  `<p>Joining replaces your independent rates with these company rates and adds you to the schedule.</p>${admin?'<button id="selfJoin">Join as a tutor</button>':'<button id="askJoin">Request to join</button>'}`:'')+
  (admin?applications.filter(a=>a.company_id===c.id).map(a=>`<article><p>${esc(person(a.tutor_id)?.name||'Paused tutor')} wants to join.</p><div class="actions"><button data-approve="${a.tutor_id}">Approve</button><button data-withdraw="${a.tutor_id}" data-cid="${c.id}">Decline</button></div></article>`).join(''):'')+
- '<section><h2>Tutors</h2>'+(roster.map(u=>item('profile/'+u.id,esc(u.name)+(u.tutor.plan==='Service hours'?' · Free service sessions':''))).join('')||'<p>No active tutors yet.</p>')+'</section>'+
+ '<section><h2>Tutors</h2>'+(roster.map(u=>item('profile/'+u.id,esc(u.name)+' · '+esc(meetingLabel(effective(u.tutor)))+(u.tutor.plan==='Service hours'?' · Free service sessions':''))).join('')||'<p>No active tutors yet.</p>')+'</section>'+
  '<section><h2>Schedule</h2>'+(group?btn('project/'+group.id,'Open weekly schedule',false)+
  (group.sessions.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(s=>`<article>${esc(s.subject)} · ${new Date(s.date+'T'+s.time).toLocaleString()}<br>Tutor: ${who(s.tutorId)}</article>`).join('')||'<p>No sessions scheduled.</p>'):'<p>Only schedule members can see sessions.</p>')+'</section>'
 }
@@ -561,7 +683,7 @@ function companyEditor(){
  pricingState={...priceModel(c?.rates),companyName:c?.name||''};
  return back(leaving?'profile/'+current:editing?'company/'+arg:'companies',leaving?'My profile':'Companies')+
  head(leaving?'Go independent':editing?'Company settings':'Create a company',leaving?'Set your own rate before leaving. Your project memberships and scheduled sessions stay the same.':'These rates apply to all tutors working under this company.')+
- form('<div id="editor">'+(leaving&&me().tutor.plan==='Service hours'?'<p>You’ll keep offering free sessions.</p>':rateEditor(pricingState,!leaving))+'</div>'+feeNote,leaving?'Leave company':editing?'Save rates':'Create company')
+ form('<div id="editor">'+(leaving&&me().tutor.plan==='Service hours'?'<p>You’ll keep offering free sessions.</p>':rateEditor(pricingState,!leaving))+'</div>'+feeNote+(leaving?"":policyEditor(c?.meeting_policy||null)),leaving?'Leave company':editing?'Save settings':'Create company')
 }
 async function submitCompany(){
  if(page==='leave'){
@@ -571,15 +693,15 @@ async function submitCompany(){
  const rates=editorValues(pricingState),name=pricingState.companyName.trim();
  if(!name)throw Error('Enter a company name.');
  let id=arg;
- if(page==='new-company')id=await rpc('create_company',{title:name,prices:rates});
- else await result(api.from('companies').update({name,rates}).eq('id',id).select('id').single());
+ if(page==='new-company')id=await rpc('new_company_meeting',{meeting:readMeeting(),title:name,prices:rates});
+ else await result(api.from('companies').update({name,rates,meeting_policy:readMeeting()}).eq('id',id).select('id').single());
  await sync();go('company/'+id,'Company saved.')
 }
 function wirePricing(){
  if(page==='company'){
   main.querySelectorAll('[data-approve],[data-withdraw],#selfJoin,#askJoin').forEach(b=>b.onclick=()=>guard(b,async()=>{
    if(b.id==='askJoin')await result(api.from('company_applications').insert({company_id:arg}));
-   else if(b.id==='selfJoin')await rpc('affiliation',{action:'join',cid:arg,prices:c.rates});
+   else if(b.id==='selfJoin')await rpc('affiliation',{action:'join',cid:arg,prices:company(arg).rates});
    else if(b.dataset.approve)await rpc('affiliation',{action:'approve',cid:arg,applicant:b.dataset.approve});
    else await result(api.from('company_applications').delete().eq('company_id',b.dataset.cid).eq('tutor_id',b.dataset.withdraw));
    drafts.clear();await sync();render()
@@ -644,7 +766,7 @@ function timetable(slots=[],edit=false){
 }
 function payment(t){return t.plan||(t.takesServiceSessions?'Both':'Paid')}
 function filterBar(){
- return pair(field('day','Day',[['','Any day'],...days.map((d,i)=>[String(i),d])],mode,true),field('hour','Start time',[['','Any time'],...hours.map(h=>[String(h),clockHour(h)])],extra,true))
+ return field('day','Day',[['','Any day'],...days.map((d,i)=>[String(i),d])],mode,true)+field('hour','Start time',[['','Any time'],...hours.map(h=>[String(h),clockHour(h)])],extra,true)
 }
 function matchesTime(t){return !mode&&!extra||t.slots?.some(k=>{let [d,h]=k.split('-');return (!mode||mode===d)&&(!extra||extra===h)})}
 function tutorRequest(u){
@@ -652,15 +774,15 @@ function tutorRequest(u){
  if(!t||t.paused||!t.slots?.length)return empty('No available times','Try another tutor or request a general session.',btn('request','Request a session'));
  const rates=payment(t)==='Paid'?['Paid']:payment(t)==='Service hours'?['Free service session']:['Paid','Free service session'];
  const choices=local?t.schoolClasses.map(x=>x.className+' with '+x.teacher):t.subjects.map(x=>x.subject);
- if(local&&school(t.schoolId)?.status!=='live')return head('Join the waitlist',esc(u.name)+' · '+esc(schoolLabel(school(t.schoolId))))+form('<p><b id="requestPrice"></b> · '+affiliation(t)+'</p>'+field('subject','Class',choices)+field('when','Preferred time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])]),'Join waitlist',true);
+ if(local&&school(t.schoolId)?.status!=='live')return head('Join the waitlist',esc(u.name)+' · '+esc(schoolLabel(school(t.schoolId))))+form(formatField(t)+'<p><b id="requestPrice"></b> · '+affiliation(t)+'</p>'+field('subject','Class',choices)+field('when','Preferred time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])]),'Join waitlist',true);
  return head('Request a session',esc(u.name)+' · '+esc(t.timezone)+' · '+(local?'Your school':'General subjects'))+
- form('<p><b id="requestPrice"></b> · '+affiliation(t)+'</p>'+field('subject','Subject or class',choices,mode)+field('when','Weekly time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])])+field('rate','Session type',rates),'Send request',true)
+ form(formatField(t)+'<p><b id="requestPrice"></b> · '+affiliation(t)+'</p>'+field('subject','Subject or class',choices,mode)+field('when','Weekly time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])])+field('rate','Session type',rates),'Send request',true)
 }
 function newDraft(u){
  const t=u?.tutor;
  let courses=(t?.subjects||[]).map(x=>({subject:x.subject,score:x.scoreOrGrade,teacher:x.teacher||t.schoolClasses.find(y=>y.className===x.subject)?.teacher||''}));
  for(const c of t?.schoolClasses||[])if(!courses.some(x=>x.subject===c.className))courses.push({subject:c.className,teacher:c.teacher,score:c.grade});
- return {step:1,name:u?.name||'',email:u?.email||'',school:t?schoolLabel(school(t.schoolId)):arg,grade:t?.grade||'',courses,slots:t?.slots||[],text:t?.availabilityText||'',format:t?.availabilityText?'text':'grid',plan:t?payment(t):'',bio:t?.bio||''}
+ return {step:1,meeting:t?.meeting,name:u?.name||'',email:u?.email||'',school:t?schoolLabel(school(t.schoolId)):arg,grade:t?.grade||'',courses,slots:t?.slots||[],text:t?.availabilityText||'',format:t?.availabilityText?'text':'grid',plan:t?payment(t):'',bio:t?.bio||''}
 }
 function courseFields(){
  return draft.courses.map((x,i)=>`<div class="course"><div class="row"><h3>${esc(x.subject)}</h3><button type="button" data-remove="${i}">Remove</button></div>${pair(field('teacher'+i,'Teacher (optional)','text',x.teacher,true),field('score'+i,'Grade or score','text',x.score))}</div>`).join('')
@@ -687,7 +809,7 @@ function apply(){
  const direct=page==='rates'||editing&&arg==='availability';
  let title=['Your details','What can you tutor?','When are you free?','How do you tutor?'][step-1];
  let content=step===1?field('name','Name','text',draft.name)+(current?'':field('email','Email','email',draft.email)+password())+field('school','School','text',draft.school)+field('grade','Grade','text',draft.grade)+(editing?field('bio','Short bio (optional)','area',draft.bio,true):''):step===2?coursework():step===3?availability():
- pricingStep();
+ pricingStep()+(page==='rates'?'':signupMeeting());
  return `<div class="wizard">${direct?back('profile/'+enc(current),'My profile'):`<div class="row"><b>${editing?'Edit profile':'Become a tutor'}</b><span>Step ${step} of 4</span></div><progress value="${step}" max="4" aria-label="Signup progress"></progress>`}<h1>${title}</h1>${step===1?localNotice+(current?'':'<p class="notice">'+teamNote+'</p>'):''}<form method="post" id="wizard">${content}<div class="error" role="alert" tabindex="-1" id="problem"></div><div class="row controls">${step>1&&!direct?'<button type="button" id="prev">Back</button>':''}<button class="primary" type="submit">${page==='rates'?'Save pricing':direct?'Save availability':step===4?(editing?'Save profile':'Publish profile'):'Continue'}</button></div><small id="draftStatus">${current?"Drafts save to your account.":"Sign up to save your draft."}</small></form></div>`
 }
 function profile(id=arg){
@@ -697,12 +819,12 @@ function profile(id=arg){
  const base='profile/'+enc(id);
  return head(u.name,esc(schoolLabel(school(t.schoolId)))+' · Grade '+esc(t.grade))+
  (owner?`<p><b>${t.paused?'Paused':'Published'}</b></p><div class="actions">${btn('edit','Edit profile',false)}${btn('rates',pricingCompany(t)?'Session options':'Edit pricing',false)}${pricingCompany(t)?btn('leave','Leave company',false):''}<button id="pause">${t.paused?'Resume profile':'Pause profile'}</button>${link('signout','Sign out','link')}</div>`:'')+
- `<p>${esc(t.bio)}</p>${profilePrices(t)}<section><h2>Subjects</h2>`+
+ `<p>${esc(t.bio)}</p>${profilePrices(t)}${profileMeeting(t,owner)}<section><h2>Subjects</h2>`+
  t.subjects.map(x=>item('subject/'+enc(x.subject),[x.subject,x.teacher,x.scoreOrGrade,quote(t,x.subject)].filter(Boolean).map(esc).join(' · '))).join('')+
  t.schoolClasses.map(x=>item('school/'+enc(t.schoolId),[x.className,x.teacher,x.grade,quote(t,x.className,true)].map(esc).join(' · '))).join('')+
  '</section><section><div class="row"><h2>Availability</h2>'+(owner?btn('edit/availability','Change availability',false):'')+'</div><p>'+esc(summarize(t.slots)||'No weekly hours set.')+' '+esc(t.timezone)+'</p>'+
  (t.slots?.length?timetable(t.slots):'')+'</section><section class="actions">'+
- (!t.paused&&t.slots?.length?btn('request/general/'+enc(t.subjects[0]?.subject||'')+'/'+enc(id),'Request a session'):'')+btn('projects','View projects',false)+'</section>'
+ (!owner&&!t.paused&&t.slots?.length?btn('request/general/'+enc(t.subjects[0]?.subject||'')+'/'+enc(id),'Request a session'):'')+btn('projects','View projects',false)+'</section>'
 }
 function wireTutors(){
  if(page==='signout'){guard(null,async()=>{if(current){await result(api.auth.signOut({scope:'local'}))}history.replaceState(null,'','#home');location.reload()});return}
@@ -723,7 +845,7 @@ function wireTutors(){
   saveDraft()
  }
  f.oninput=e=>{
-  let {name,value}=e.target;if(name==='password'||e.target.closest('#editor'))return;$('#problem').textContent='';
+  let {name,value}=e.target;if(name==='password'||e.target.closest('#editor,#meeting'))return;$('#problem').textContent='';
   let m=name.match(/^(score|teacher)(\d+)$/);
   if(m)draft.courses[m[2]][m[1]]=value;
   else if(name==='text'){draft.text=value;draft.slots=parseWeek(value);available()}
@@ -757,7 +879,7 @@ function wireTutors(){
  f.onsubmit=e=>{
   e.preventDefault();
   for(const el of f.querySelectorAll('input,textarea'))if(el.required&&!el.value.trim()){el.focus();return issue('Complete the required fields.')}
-  guard(f.querySelector('.primary'),async()=>{
+  guard(f.querySelector('.primary'),async()=>{if(!safeDraft(draft))return issue('Remove addresses and contact details. Use city and neighborhood only.')
   if(step===1&&!current){
    if(!await register({name:draft.name,email:draft.email,password:f.elements.password.value,role:'tutor',school:draft.school,grade:draft.grade}))return;
    if(me())return go('account');
@@ -770,7 +892,7 @@ function wireTutors(){
   clearTimeout(draftTimer);await draftQueue;
   const selected=schools.find(s=>norm(schoolLabel(s))===norm(draft.school));
   const pricing=direct?null:signupPrice();
-  await rpc(direct?'save_tutor':'publish_tutor',{...(direct?{}:{pricing}),data:{name:draft.name,schoolId:selected?.id||null,school:draft.school,grade:draft.grade,courses:draft.courses,slots:draft.slots,plan:draft.plan,bio:draft.bio||'',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}});
+  await rpc(direct?'save_tutor':page==='rates'?'publish_tutor':'publish_with_meetings',{...(direct?{}:{pricing,...(page==='rates'?{}:{meeting:readMeeting()})}),data:{name:draft.name,schoolId:selected?.id||null,school:draft.school,grade:draft.grade,courses:draft.courses,slots:draft.slots,plan:draft.plan,bio:draft.bio||'',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}});
   drafts.clear();await sync();go('profile/'+current,direct?'Availability updated.':'Profile saved.');
   })
  }
