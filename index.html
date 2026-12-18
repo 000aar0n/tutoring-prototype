@@ -440,7 +440,7 @@ function readMeeting(validate=true){
 function bindPolicy(){
  const el=$('#meeting');if(!el)return;
  function changed(){
-  if($('#wizard')){draft.meeting=readMeeting(false);saveDraft()}else dirty=true
+  if($('#wizard')){draft.meeting=readMeeting(false);$('#problem').textContent='';saveDraft()}else dirty=true
  }
  el.oninput=changed;
  el.querySelectorAll('[data-delivery]').forEach(b=>b.onclick=()=>{
