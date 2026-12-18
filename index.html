@@ -102,6 +102,34 @@ h1,h2{scroll-margin-top:16px}
 .item,article,.session{content-visibility:auto;contain-intrinsic-size:auto 68px}
 @media(pointer:fine){html{overscroll-behavior:none}}
 @media(max-width:365px){.hero h1{font-size:41px}header{gap:6px}header .primary{padding-inline:10px}}
+
+.wizard{max-width:640px;margin:auto}
+.wizard h1{font-size:clamp(38px,5vw,56px)}
+.wizard form{margin-top:20px}
+progress{accent-color:var(--ink);width:100%;height:10px;margin:14px 0 25px}
+.choices,.course,.extra,.controls{margin:16px 0}
+.extra input{flex:1;margin:0}
+.course{border-top:1px solid var(--line);padding-top:14px}
+.course .row{margin-bottom:12px}
+.course h3{margin:0}
+.plan{display:block;text-align:left;border-radius:10px;width:100%;margin:12px 0;padding:18px}
+.plan strong{font:24px Georgia}
+button[aria-pressed=true],.slots span.open{background:var(--ink);color:white;border-color:var(--ink)}
+button[aria-pressed=true] small{color:white}
+.controls .primary{margin-left:auto}
+.tablewrap{margin:14px 0;overflow:auto;max-height:54vh}
+.slots{border-spacing:2px;width:100%;table-layout:fixed;font-size:14px;text-align:center;min-width:370px}
+.slots caption{text-align:left;padding:8px 0}
+.slots td{padding:0}
+.slots th{font-size:13px;font-weight:500}
+.slots thead{position:sticky;top:0;background:var(--paper)}
+.slots button,.slots span{display:grid;place-items:center;width:100%;height:44px;border-radius:5px;padding:0;border:0}
+.slots button[aria-pressed=false],.slots span:not(.open){background:#e6eaf4}
+.slots button[aria-pressed=false]:hover{background:#ccd8fa}
+.slots button:focus-visible{outline-offset:-4px;outline-color:black}
+.slots span{height:25px}
+@media(max-width:440px){.tablewrap{margin-inline:-4vw}.choices{gap:6px}.choices button{padding:9px 12px}.wizard .actions{gap:6px}.wizard .actions button{padding-inline:14px}}
+@media(min-width:1000px) and (max-width:1160px){nav,nav.open{gap:15px}}
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a><header></header><main id="main" tabindex="-1"></main><footer></footer>
 <script src="data.js"></script>
@@ -120,10 +148,10 @@ const routes=[['subjects','General subjects','book','Meet on Zoom for AP classes
 const subjects=Object.values(catalog).flat(),key=location.protocol==='file:'?'local-tutoring-1':'tutoring-prototype:1',uid=()=>crypto.randomUUID();
 let db=structuredClone(initialData),memory=false,flash='',page,arg,mode,extra,dirty=false;
 try{const stored=JSON.parse(localStorage.getItem(key));if(stored?.seed===JSON.stringify(initialData))db=stored.db}catch{memory=true}
-const {people,schools,projects}=db,person=id=>people.find(p=>p.id===id),school=id=>schools.find(s=>s.id===id),schoolLabel=s=>[s.name,s.city,s.state].join(', '),norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
+const {people,schools,projects}=db,person=id=>people.find(p=>p.id===id),school=id=>schools.find(s=>s.id===id),schoolLabel=s=>[s.name,s.city,s.state].filter(Boolean).join(', '),norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
 function save(url,msg){try{localStorage.setItem(key,JSON.stringify({seed:JSON.stringify(initialData),db}))}catch{memory=true}
 dirty=false;flash=msg+(memory?' Storage unavailable. Changes last until reload.':'');if(location.hash==='#'+url)render();else location.hash=url}
-const privacy='Front end only. No login or privacy controls. Anyone using this browser can see saved data. Use test details only.';
+const privacy='Local demo only. Sign-in has no password or privacy controls. Anyone using this browser can see saved data. Use test details only.';
 function home(){return `<div class="hero"><div><h1>Your tutor had<br>your teacher.</h1><p class="lead">Learn from a student one or two years ahead of you. Meet online for any subject or find a tutor at your school.</p><div class="actions">${btn('schools','Find my school')}${btn('subjects','Browse subjects',false)}</div></div><img src="study.webp" width="1400" height="1037" fetchpriority="high" alt="Two students working through a math problem together"></div>
 <div class="grid">${routes.map(([u,l,i,d,c])=>link(u,`<div class="row">${icon(i)}${icon('arrow')}</div><h2>${l}</h2><p>${d}</p><b class="blue">${c}</b>`,'route')).join('')}</div>
 <div class="band row"><div><h2>Need a free session?</h2>Some tutors give their time for community service.</div>${btn('service','How free sessions work',false)}</div>`}
@@ -132,20 +160,21 @@ const empty=(h,p,a)=>`<div class="empty"><h2>${h}</h2><p>${p}</p><div class="act
 function directory(q='',isSchool=page==='schools'){
 const t=norm(q), aliases=['calc ab','calc bc','bio','chem','physics','apush','world','lang','lit','psych','stats','cs','econ'];
 if(isSchool)return schools.filter(s=>norm(schoolLabel(s)).includes(t)).map(s=>item('school/'+enc(s.id),`<span>${esc(schoolLabel(s))}<small>${s.status==='live'?'View classes':'Waitlist'}</small></span>`)).join('')+empty(t?'Don’t see your school?':'Is your school missing?','Join the waitlist or be the first tutor at your school.',btn('request/school/'+enc(q),'Join the waitlist')+btn('apply/'+enc(q),'Be the first tutor at your school',false));
-let lists=Object.entries(catalog).map(([k,arr])=>{let matches=arr.filter(s=>norm(s+' '+(aliases[subjects.indexOf(s)]||'')).includes(t.replace(/^ap /,''))&&(!t.startsWith('ap ')||s.startsWith('AP')));return matches.length?`<div><h2>${k}</h2>${matches.map(s=>item('subject/'+enc(s),esc(s))).join('')}</div>`:''}).join('');
+let custom=[...new Set(people.filter(x=>x.tutor&&!x.tutor.paused).flatMap(x=>x.tutor.subjects.map(y=>y.subject)).filter(x=>!subjects.includes(x)))];let lists=Object.entries({...catalog,'Other classes':custom}).map(([k,arr])=>{let matches=arr.filter(s=>norm(s+' '+(aliases[subjects.indexOf(s)]||'')).includes(t.replace(/^ap /,''))&&(!t.startsWith('ap ')||s.startsWith('AP')));return matches.length?`<div><h2>${k}</h2>${matches.map(s=>item('subject/'+enc(s),esc(s))).join('')}</div>`:''}).join('');
 return lists?`<div class="split">${lists}</div>`:empty('No matching subjects','Try a shorter search or tell us what you want to study.',btn('request','Request a session'))}
 function browse(){let s=page==='schools';return head(s?'Your tutor had your teacher.':'General subjects',s?'Search by school or city. Meet in person or on Zoom for $60/hr.':'$40/hr on Zoom. Open to students anywhere.')+`<label>${s?'School or city':'Subject'}<input id="search" type="search" name="search" autocomplete="off" placeholder="${s?'Enter a school or city…':'Try AP Biology or SAT Math…'}" value="${esc(arg)}"></label><div id="results" aria-live="polite">${directory(arg)}</div>`}
 function roster(){
 let local=page==='school',s=local&&school(arg),label=local&&s?schoolLabel(s):arg;
-if(local?!s:!subjects.includes(arg))return missing();
+if(local?!s:!subjects.includes(arg)&&!people.some(x=>x.tutor?.subjects.some(y=>y.subject===arg)))return missing();
 let top=back(local?'schools':'subjects',local?'Your school':'General subjects')+head(label,local?'$60/hr in person or on Zoom.':'$40/hr on Zoom.');
-if(local&&s.status!=='live')return top+empty('This school is on the waitlist.','Request a class or help start tutoring here.',btn('request/school/'+enc(label),'Join the waitlist')+btn('apply/'+enc(label),'Be the first tutor at your school',false));
+if(local&&s.status!=='live')top+=empty('This school is on the waitlist.','Request a class or help start tutoring here.',btn('request/school/'+enc(label),'Join the waitlist')+btn('apply/'+enc(label),'Be the first tutor at your school',false));
+if(local&&s.status!=='live'&&!people.some(x=>x.tutor?.schoolId===arg&&x.tutor.schoolClasses.length&&!x.tutor.paused))return top;
 let r='request/'+(local?'school':'general')+'/'+enc(label);
-let cards=people.map(({id,name,tutor:t})=>{if(!t)return '';
+let cards=people.map(({id,name,tutor:t})=>{if(!t||t.paused||!matchesTime(t))return '';
 let match=t.subjects.find(x=>x.subject===arg);
 if(local?t.schoolId!==arg||!t.schoolClasses.length:!match)return '';
-return `<article><h2>${esc(name)}</h2>${esc(school(t.schoolId)?.name)} · Grade ${esc(t.grade)} · ${esc(t.hoursPerWeek)} hr/week<p>${local?t.schoolClasses.map(x=>[x.className,x.teacher,x.grade].map(esc).join(' · ')).join('<br>'):esc(arg+' · '+match.scoreOrGrade)}</p><p>${esc(t.bio)}</p>${t.takesServiceSessions?'<p>Open to free sessions</p>':''}${btn(r+'/'+enc(id),'Request this tutor')}</article>`}).join('');
-return top+(cards||empty('No tutors listed yet.','You can still request a session or apply to teach.',btn(r,'Request a session')+btn('apply/'+(local?enc(label):''),'Become a tutor',false)))}
+return `<article><h2>${link('profile/'+enc(id),esc(name),'link')}</h2>${esc(school(t.schoolId)?.name)} · Grade ${esc(t.grade)} · ${esc(summarize(t.slots)||t.hoursPerWeek+' hr/week')}<p>${local?t.schoolClasses.map(x=>[x.className,x.teacher,x.grade].map(esc).join(' · ')).join('<br>'):esc(arg+' · '+match.scoreOrGrade)}</p><p>${esc(t.bio)}</p><p>${esc(payment(t)==='Both'?'Paid or service hours':payment(t))}</p>${t.slots?.length?btn(r+'/'+enc(id),'Request this tutor'):btn('profile/'+enc(id),'View profile')}</article>`}).join('');
+return top+filterBar()+(cards||empty(mode||extra?'No tutors at that time.':'No tutors listed yet.','You can still request a session or apply to teach.',btn(r,'Request a session')+btn('apply/'+(local?enc(label):''),'Become a tutor',false)))}
 
 const field=(n,l,t='text',v='',optional=false,hint='')=>{
 let attrs=`name="${n}" ${optional?'':'required'} aria-describedby="err-${n}"`;
@@ -154,23 +183,9 @@ return `<label>${l}${hint?`<small>${hint}</small>`:''}${control}<small id="err-$
 const pair=(a,b)=>`<div class="pair">${a+b}</div>`,identity=pair(field('name','Name'),field('email','Email','email')),schoolField=(v='')=>field('school','School and city','text',v),localNotice=`<p class="note">${privacy}</p>`;
 const form=(fields,action,preview=false)=>`<form novalidate>${preview?'<p class="notice">Practice form only. Nothing is sent or stored. Use test details.</p>':localNotice}${fields}<button class="primary">${action}</button></form>`;
 function request(){
+if(extra)return tutorRequest(person(extra));
 let local=arg==='school',target=person(extra),options=[['general','General subjects ($40/hr)'],['school','Your school ($60/hr)']];
 return head('Request a session',target?'Preferred tutor: '+esc(target.name):'Choose a subject or ask for a class at your school.')+form(identity+field('track','Tutoring',options,arg)+`<div id="local" ${local?'':'hidden'}>${field('school','School and city','text',local?mode:'',true,'Schools that aren’t live go on the waitlist.')}${field('teacher','Teacher (optional)','text','',true)}</div>`+field('subject','Subject or class','text',local?'':mode)+field('when','When are you free?')+field('rate','Session type',['Paid','Free service session'],arg==='free'?'Free service session':'Paid'),'Preview request',true)}
-function apply(){
-let parts=arg.split(', ');
-return head('Become a tutor','Keep $32 of each $40 general session or $48 of each $60 school session. Both rates are hourly.')+
-'<p>Your profile is saved only in this browser. New schools start on the waitlist.</p>'+
-form(identity+field('school','School name','text',parts[0])+pair(field('city','City','text',parts[1]),field('state','State','text',parts[2]))+
-pair(field('grade','Grade'),field('hours','Hours per week','number'))+
-pair(field('subject','Subject',subjects),field('score','Score or grade'))+
-pair(field('className','Class (optional)','text','',true),field('teacher','Teacher (optional)','text','',true))+
-field('bio','Short bio','area')+serviceChoice,'Save tutor profile')}
-function profile(){
-let u=person(arg),t=u?.tutor;if(!t)return missing();
-return head(u.name,esc(schoolLabel(school(t.schoolId))))+'<p>Grade '+esc(t.grade)+' · '+esc(t.hoursPerWeek)+' hr/week</p><p>'+esc(t.bio)+'</p><h2>Subjects</h2>'+
-t.subjects.map(x=>item('subject/'+enc(x.subject),esc(x.subject+' · '+x.scoreOrGrade))).join('')+
-t.schoolClasses.map(x=>item('school/'+enc(t.schoolId),esc(x.className+' · '+x.teacher+' · '+x.grade))).join('')+
-'<p>'+(t.takesServiceSessions?'Open to free sessions':'Paid sessions only')+'</p>'+btn('projects','View projects')}
 const serviceChoice=field('service','Open to free service sessions?',['No','Yes']);
 function admin(){return head('Admin','Manage the directory on this browser.')+localNotice+item('add-school','Add a school')+item('add-tutor','Add a tutor')+item('create','Create a project')+people.filter(x=>x.tutor).map(x=>item('profile/'+enc(x.id),'Tutor profile: '+esc(x.name))).join('')+`<section><h2>Local data</h2><p>${schools.length} schools, ${people.length} people, ${projects.length} projects. Browser changes stay here until you replace the starting data. Export first to keep your changes. The file includes emails and invite codes.</p><button id="export">Download data.js</button></section>`}
 function addTutor(){return back('admin','Admin')+head('Add a tutor')+(!schools.length?empty('Start with a school','Add the tutor’s school first. It can be on the waitlist.',btn('add-school','Add a school')):form(identity+field('schoolId','School',schools.map(s=>[s.id,schoolLabel(s)]))+pair(field('grade','Current grade'),field('hours','Hours per week','number'))+field('subjects','General subjects (optional)','area','',true,'One per line: subject | grade or score. Use the exact catalog name.')+`<details><summary>Catalog names</summary><p>${subjects.join(', ')}</p></details><br>`+field('classes','School classes (optional)','area','',true,'One per line: class | teacher | grade. Include a general subject or a school class.')+serviceChoice+field('bio','Short bio','area'),'Save tutor'))}
@@ -198,37 +213,37 @@ case 'home':return home();
 case 'schools':case 'subjects':return browse();
 case 'school':case 'subject':return roster();
 case 'request':return request();
-case 'apply':return apply();case 'profile':return profile();
+case 'signin':case 'signout':return signInView();case 'edit':case 'apply':return apply();case 'profile':return profile();
 case 'admin':return admin();
 case 'add-school':return back('admin','Admin')+head('Add a school')+form(field('name','School name')+pair(field('city','City'),field('state','State'))+field('status','Status',['waitlist','live']),'Save school');
 case 'add-tutor':return addTutor();
 case 'projects':return projectList();
 case 'project':case 'session':return project(p);
-case 'create':return back('projects','Projects')+head('Create a project')+form(field('project','Project name')+field('organization','Organization')+'<h2>Facilitator</h2>'+identity,'Create project');
-case 'member':case 'join':return back('projects','Projects')+head(p?'Add a member':'Join a project',p?esc(p.name):'Use a code from a project saved in this browser.')+form((p?'':field('code','Invite code'))+identity+field('role','Role',['Student','Tutor','Coordinator']),p?'Add member':'Join project');
+case 'create':return back('projects','Projects')+head('Create a project')+form(field('project','Project name')+field('organization','Organization')+'<h2>Facilitator</h2>'+projectIdentity(),'Create project');
+case 'member':case 'join':return back('projects','Projects')+head(p?'Add a member':'Join a project',p?esc(p.name):'Use a code from a project saved in this browser.')+form((p?'':field('code','Invite code'))+(p?identity:projectIdentity())+field('role','Role',['Student','Tutor','Coordinator']),p?'Add member':'Join project');
 case 'faq':case 'rules':case 'service':return info();
 default:return missing()}}
 
 function render(){
 [page,arg='',mode='',extra='']=location.hash.slice(1).split('/').map(x=>{try{return decodeURIComponent(x)}catch{return ''}});page||='home';
 dirty=false;
-$('header').innerHTML=`<a translate="no" class="logo" aria-label="Home" href="#home">${icon('logo')}${esc(BUSINESS_NAME)}</a><nav id="nav">${routes.map(([u,l])=>link(u,l,page===u?'on':'')).join('')}${link('apply','Become a tutor')}</nav>${btn('request','Request a session')}<button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu">${icon('menu')}</button>`;
+$('header').innerHTML=`<a translate="no" class="logo" aria-label="Home" href="#home">${icon('logo')}${esc(BUSINESS_NAME)}</a><nav id="nav">${routes.map(([u,l])=>link(u,l,page===u?'on':'')).join('')}${tutorNav()}</nav>${btn('request','Request a session')}<button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu">${icon('menu')}</button>`;
 $('#menu').onclick=e=>e.currentTarget.setAttribute('aria-expanded',$('nav').classList.toggle('open'));
-$('footer').innerHTML=link('home','Home')+link('service','Free sessions')+link('apply','Become a tutor')+link('rules','Rules')+link('faq','FAQ')+link('admin','Admin')+`<small>${privacy}</small>`;
+$('footer').innerHTML=link('home','Home')+link('service','Free sessions')+tutorNav()+link('rules','Rules')+link('faq','FAQ')+link('admin','Admin')+`<small>${privacy}</small>`;
 main.className=['home','subjects','project'].includes(page)?'':'narrow';
 main.innerHTML=(flash?`<div class="notice" role="status">${esc(flash)}</div>`:'')+view();flash='';
 document.title=[$('h1')?.innerText.replaceAll('\n',' '),BUSINESS_NAME].filter(Boolean).join(' | ');
 if($('#search'))$('#search').oninput=e=>{let q=e.target.value;$('#results').innerHTML=directory(q);history.replaceState(null,'','#'+page+'/'+enc(q))};
 if($('#export'))$('#export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['const BUSINESS_NAME = '+JSON.stringify(BUSINESS_NAME)+';\nconst catalog = '+JSON.stringify(catalog,null,2)+';\nconst initialData = '+JSON.stringify(db,null,2)+';']));a.download='data.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 let f=$('form');
-if(f){
+if(f&&f.id!=='wizard'){
 f.onsubmit=submitForm;
 f.oninput=e=>{dirty=true;e.target.removeAttribute('aria-invalid');$('#err-'+e.target.name).textContent=''};
 if(f.elements.track){let sync=()=>{let local=f.elements.track.value==='school';$('#local').hidden=!local;f.elements.school.required=local};sync();f.elements.track.onchange=sync}
 if(f.elements.students){let st=f.elements.students;st.multiple=true;st.size=4;f.elements.tutor.onchange=()=>{st.replaceChildren(...[...f.elements.tutor.options].filter(o=>o.value!==f.elements.tutor.value).map(o=>o.cloneNode(true)))}}
 }
 if(page==='faq')document.querySelectorAll('details').forEach((d,i)=>d.ontoggle=()=>{if(!d.isConnected||!/^#faq(?:\/|$)/.test(location.hash))return;if(d.open){document.querySelectorAll('details').forEach(x=>{if(x!==d)x.open=false});history.replaceState(null,'','#faq/'+i)}else if(location.hash==='#faq/'+i)history.replaceState(null,'','#faq')});
-main.focus({preventScroll:true});scrollTo(0,0)}
+wireTutors();main.focus({preventScroll:true});scrollTo(0,0)}
 function submitForm(e){
 e.preventDefault();let f=e.target,d=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,v.trim()]));
 let first;
@@ -236,8 +251,9 @@ function fail(n,msg){let el=f.elements[n];el.setAttribute('aria-invalid','true')
 for(let el of f.elements)if(el.name){$('#err-'+el.name).textContent='';el.removeAttribute('aria-invalid');if(el.required&&!d[el.name])fail(el.name,el.tagName==='SELECT'?'Choose an option.':'Fill in this field.');else if(!el.validity.valid)fail(el.name,el.type==='email'?'Enter an email with @ and a domain.':'Enter a whole number from 1 to 168.')}
 if(first)return;
 if(page==='request'){
-let waiting=d.track==='school'&&!schools.some(s=>s.status==='live'&&[schoolLabel(s),s.name].map(norm).includes(norm(d.school)));
-dirty=false;f.outerHTML=`<div class="empty" role="status" tabindex="-1"><h2>${waiting?'Waitlist request':'Session request'} ready</h2><p>${esc(d.subject||d.school)}${d.rate?' · '+esc(d.rate):''}</p>Preview complete. Nothing was saved, sent or booked.<br>${link('home','Return home','link')}</div>`;$('.empty').focus();return}
+if(extra)d.when=describe(d.when);
+let waiting=(extra&&arg==='school'&&school(person(extra).tutor.schoolId)?.status!=='live')||d.track==='school'&&!schools.some(s=>s.status==='live'&&[schoolLabel(s),s.name].map(norm).includes(norm(d.school)));
+dirty=false;f.outerHTML=`<div class="empty" role="status" tabindex="-1"><h2>${waiting?'Waitlist request':'Session request'} ready</h2><p>${esc(d.subject||d.school)} · ${esc(d.when)}${d.rate?' · '+esc(d.rate):''}</p>Preview complete. Nothing was saved, sent or booked.<br>${link('home','Return home','link')}</div>`;$('.empty').focus();return}
 if(page==='add-school'){
 if(schools.some(s=>norm(schoolLabel(s))===norm(schoolLabel(d))))return fail('name','This school is already listed.');
 let id=uid();schools.push({id,...d});return save('school/'+id,'School saved locally.')}
@@ -245,18 +261,8 @@ let p=projects.find(x=>x.id===arg);
 if(page==='session'){
 if(/:\/\//.test(d.place)&&!/^https:\/\/[^\s/]+/i.test(d.place))return fail('place','Use an https link or a room name.');
 p.sessions.push({date:d.date,time:d.time,subject:d.subject,tutorId:d.tutor,studentIds:new FormData(f).getAll('students'),place:d.place});return save('project/'+enc(p.id)+'/week/'+d.date,'Session saved locally.')}
-let email=norm(d.email),existing=people.find(x=>norm(x.email)===email),user=existing||{id:uid(),name:d.name,email};
+if(me()&&['create','join'].includes(page)){d.name=me().name;d.email=me().email}let email=norm(d.email),existing=people.find(x=>norm(x.email)===email),user=existing||{id:uid(),name:d.name,email};
 if(existing&&norm(user.name)!==norm(d.name))return fail('email','This email belongs to a different name. Check both fields.');
-if(page==='apply'){
-if(user.tutor)return fail('email','This email already has a tutor profile. Open it from Admin.');
-if(Boolean(d.className)!==Boolean(d.teacher))return fail(d.className?'teacher':'className','Enter both class and teacher or leave both blank.');
-let candidate={id:uid(),name:d.school,city:d.city,state:d.state,status:'waitlist'};
-let entry=schools.find(x=>norm(schoolLabel(x))===norm(schoolLabel(candidate)));
-if(!entry){entry=candidate;schools.push(entry)}
-user.tutor={schoolId:entry.id,grade:d.grade,hoursPerWeek:+d.hours,subjects:[{subject:d.subject,scoreOrGrade:d.score}],schoolClasses:d.className?[{className:d.className,teacher:d.teacher,grade:d.score}]:[],bio:d.bio,takesServiceSessions:d.service==='Yes'};
-if(!existing)people.push(user);
-return save('profile/'+enc(user.id),'Tutor profile saved in this browser.');
-}
 if(page==='add-tutor'){
 if(user.tutor)return fail('email','This tutor is already listed.');
 let parse=s=>s?s.split(/\r?\n/).map(row=>row.split('|').map(x=>x.trim())):[];
@@ -275,5 +281,215 @@ if(p.members.some(m=>m.personId===user.id))return fail('email','This person is a
 if(!existing)people.push(user);p.members.push({personId:user.id,role:d.role||'Facilitator'});save('project/'+enc(p.id),page==='create'?'Project created locally.':'Member added locally.')}
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 document.addEventListener('click',e=>{let a=e.target.closest('a');if(!a)return;if(a.hash===location.hash&&a.hash!=='#main'){e.preventDefault();if(!dirty||confirm('Discard your unsaved changes?'))render();return}if(a.hash==='#main'){e.preventDefault();main.focus()}else if(dirty&&a.hash&&!confirm('Discard your unsaved changes?'))e.preventDefault()});
-window.onhashchange=render;render();
+window.onhashchange=render;
+// Recurring local-time slots. The first digit is Monday (0) through Sunday (6).
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const hours=Array.from({length:14},(_,i)=>8+i);
+const clockHour=h=>(h%12||12)+(h<12?' am':' pm');
+const slot=(d,h)=>d+'-'+h;
+const sortTimes=a=>[...new Set(a)].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+const describe=k=>{let [d,h]=k.split('-').map(Number);return days[d]+' '+clockHour(h)+' to '+clockHour(h+1)};
+function summarize(slots=[]){
+ const groups=new Map();
+ days.forEach((day,i)=>{
+  const times=hours.filter(h=>slots.includes(slot(i,h)));
+  if(!times.length)return;
+  const ranges=[];
+  for(const h of times){const last=ranges.at(-1);if(last&&last[1]===h)last[1]++;else ranges.push([h,h+1])}
+  const text=ranges.map(([a,b])=>clockHour(a)+' to '+clockHour(b)).join(', ');
+  groups.set(text,[...(groups.get(text)||[]),day])
+ });
+ return [...groups].map(([time,d])=>d.join(' ')+' '+time).join(' · ')
+}
+function parseWeek(value){
+ const result=[];
+ for(let line of value.toLowerCase().replaceAll(/[–−]/g,'-').replace(/\band\b(?=\s+(?:mon|tue|wed|thu|fri|sat|sun|week))/g,',').split(/[,;\n]+/)){
+  line=line.trim();if(!line)continue;
+  let ds=days.map((d,i)=>line.includes(d.toLowerCase())?i:-1).filter(i=>i>=0);
+  if(line.includes('weekend'))ds=[5,6];
+  if(/week(day|night)/.test(line))ds=[0,1,2,3,4];
+  if(/every day|daily/.test(line))ds=[0,1,2,3,4,5,6];
+  if(ds.length===2&&/[a-z]\s*(-|to|through)\s*[a-z]/.test(line)&&ds[1]>ds[0])ds=days.map((_,i)=>i).filter(i=>i>=ds[0]&&i<=ds[1]);
+  let range=/morning/.test(line)?[8,12]:/afternoon/.test(line)?[12,17]:/evening|night/.test(line)?[17,22]:null;
+  const digits=[...line.matchAll(/(\d{1,2})(?::00)?\s*(am|pm)?/g)];
+  if(digits.length){
+   if(/:(?!00)/.test(line)||digits.length>2)return [];
+   const nums=digits.map(([,v,m])=>{let h=+v;return m==='am'?h%12:m==='pm'?h%12+12:h<8||(/night|evening/.test(line)&&h<12)?h+12:h});
+   if(nums.length===2&&nums[1]<=nums[0]&&nums[1]<12&&!digits[1][2])nums[1]+=12;
+   range=[nums[0],nums[1]??(line.includes('after')?22:nums[0]+1)]
+  }
+  if(!ds.length||!range||range[0]<8||range[1]>22||range[1]<=range[0])return [];
+  for(const d of ds)for(let h=range[0];h<range[1];h++)result.push(slot(d,h))
+ }
+ return sortTimes(result)
+}
+function timetable(slots=[],edit=false){
+ return `<div class="tablewrap" tabindex="0"><table class="slots"><caption>Weekly availability in local time. Each block is one hour.</caption><thead><tr><th>Time</th>${days.map(d=>'<th scope="col">'+d+'</th>').join('')}</tr></thead><tbody>${hours.map(h=>`<tr><th scope="row">${clockHour(h)}</th>${days.map((day,i)=>{
+ const k=slot(i,h),on=slots.includes(k);
+ return `<td>${edit?`<button type="button" data-time="${k}" aria-label="${describe(k)}" aria-pressed="${on}">${on?'✓':''}</button>`:`<span class="${on?'open':''}" aria-label="${on?'Free':'Unavailable'}">${on?'✓':''}</span>`}</td>`
+ }).join('')}</tr>`).join('')}</tbody></table></div>`
+}
+function payment(t){return t.plan||(t.takesServiceSessions?'Both':'Paid')}
+function filterBar(){
+ return pair(field('day','Day',[['','Any day'],...days.map((d,i)=>[String(i),d])],mode,true),field('hour','Start time',[['','Any time'],...hours.map(h=>[String(h),clockHour(h)])],extra,true))
+}
+function matchesTime(t){return !mode&&!extra||t.slots?.some(k=>{let [d,h]=k.split('-');return (!mode||mode===d)&&(!extra||extra===h)})}
+function tutorRequest(u){
+ const t=u?.tutor,local=arg==='school';
+ if(!t||t.paused||!t.slots?.length)return empty('No available times','Try another tutor or request a general session.',btn('request','Request a session'));
+ const rates=payment(t)==='Paid'?['Paid']:payment(t)==='Service hours'?['Free service session']:['Paid','Free service session'];
+ const choices=local?t.schoolClasses.map(x=>x.className+' with '+x.teacher):t.subjects.map(x=>x.subject);
+ if(local&&school(t.schoolId)?.status!=='live')return head('Join the waitlist',esc(u.name)+' · '+esc(schoolLabel(school(t.schoolId))))+form(identity+field('subject','Class',choices)+field('when','Preferred time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])]),'Preview waitlist request',true);
+ return head('Request a session',esc(u.name)+' · '+(local?'Your school':'General subjects'))+
+ form(identity+field('subject','Subject or class',choices,mode)+field('when','Weekly time',[['','Pick an available hour'],...sortTimes(t.slots).map(k=>[k,describe(k)])])+field('rate','Session type',rates),'Preview request',true)
+}
+const draftKey=key+':draft:',sessionKey=key+':current';
+function readLocal(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
+function writeLocal(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch{memory=true}}
+let current=readLocal(sessionKey),draft,step,storageName;
+function me(){return person(current)?.tutor?person(current):null}
+function tutorNav(){return me()?link('profile/'+enc(current),'My profile')+link('signout','Sign out'):link('apply','Become a tutor')+link('signin','Sign in')}
+function projectIdentity(){return me()?'<p>Using your profile as <b>'+esc(me().name)+'</b></p>':identity}
+function saveDraft(){writeLocal(storageName,draft)}
+function newDraft(u){
+ const t=u?.tutor;
+ let courses=(t?.subjects||[]).map(x=>({subject:x.subject,score:x.scoreOrGrade,teacher:x.teacher||t.schoolClasses.find(y=>y.className===x.subject)?.teacher||''}));
+ for(const c of t?.schoolClasses||[])if(!courses.some(x=>x.subject===c.className))courses.push({subject:c.className,teacher:c.teacher,score:c.grade});
+ return {step:1,name:u?.name||'',email:u?.email||'',school:t?schoolLabel(school(t.schoolId)):arg,grade:t?.grade||'',courses,slots:t?.slots||[],text:t?.availabilityText||'',format:t?.availabilityText?'text':'grid',plan:t?payment(t):'',bio:t?.bio||''}
+}
+function courseFields(){
+ return draft.courses.map((x,i)=>`<div class="course"><div class="row"><h3>${esc(x.subject)}</h3><button type="button" data-remove="${i}">Remove</button></div>${pair(field('teacher'+i,'Teacher (optional)','text',x.teacher,true),field('score'+i,'Grade or score','text',x.score))}</div>`).join('')
+}
+function coursework(){
+ return `<p>Tap every subject you can teach. Add a teacher to include the class on your school profile.</p>${Object.entries(catalog).map(([label,items])=>`<details ${items.some(s=>draft.courses.some(x=>x.subject===s))?'open':''}><summary>${label}</summary><div class="actions choices">${items.map(s=>`<button type="button" data-subject="${esc(s)}" aria-pressed="${draft.courses.some(x=>x.subject===s)}">${esc(s)}</button>`).join('')}</div></details>`).join('')}<div class="row extra"><input name="custom" value="${esc(draft.custom||'')}" aria-label="Another class" placeholder="Another class…" autocomplete="off"><button type="button" id="addClass">Add class</button></div><div id="courses">${courseFields()}</div>`
+}
+function availability(){
+ return `<p>Choose hours you’re usually free. Students can request any selected hour.</p><div class="actions"><button type="button" data-format="grid" aria-pressed="${draft.format==='grid'}">Tap the grid</button><button type="button" data-format="text" aria-pressed="${draft.format==='text'}">Type times</button></div>
+ <p id="summary" aria-live="polite">${esc(summarize(draft.slots)||'No hours selected.')}</p>
+ <div id="typed" ${draft.format==='text'?'':'hidden'}>${field('text','Weekly availability','area',draft.text,true,'Try “weeknights after 7, Sunday afternoons” or “Tue 4 pm to 7 pm, Thu 5 pm to 8 pm”. Use whole hours from 8 am to 10 pm.')}</div>
+ <div id="matrix" ${draft.format==='grid'?'':'hidden'}>${timetable(draft.slots,true)}</div>`
+}
+function apply(){
+ const editing=page==='edit',u=me();
+ if(editing&&!u)return signInView();
+ if(!editing&&u)return profile(u.id);
+ storageName=draftKey+(editing?u.id+(arg==='availability'?':times':''):'signup');
+ draft=readLocal(storageName)||newDraft(editing?u:null);
+ if(mode&&Number(mode)>=1&&Number(mode)<=draft.step&&Number.isInteger(Number(mode)))draft.step=Number(mode);
+ step=editing&&arg==='availability'?3:editing&&arg==='details'?1:draft.step;
+ const direct=editing&&arg==='availability';
+ let title=['Your details','What can you tutor?','When are you free?','How do you tutor?'][step-1];
+ let content=step===1?field('name','Name','text',draft.name)+field('email','Email','email',draft.email)+field('school','School','text',draft.school)+field('grade','Grade','text',draft.grade)+(editing?field('bio','Short bio (optional)','area',draft.bio,true):''):step===2?coursework():step===3?availability():
+ ['Paid','Service hours','Both'].map((x,i)=>`<button class="plan" type="button" data-plan="${x}" aria-pressed="${draft.plan===x}"><strong>${x}</strong><small>${['Keep $32/hr for general subjects and $48/hr at your school.','Tutor for free. This preview cannot verify service hours.','Decide between pay and service hours for each session.'][i]}</small></button>`).join('');
+ return `<div class="wizard">${direct?back('profile/'+enc(current),'My profile'):`<div class="row"><b>${editing?'Edit profile':'Become a tutor'}</b><span>Step ${step} of 4</span></div><progress value="${step}" max="4" aria-label="Signup progress"></progress>`}<h1>${title}</h1>${step===1?localNotice:''}<form id="wizard">${content}<div class="error" role="alert" tabindex="-1" id="problem"></div><div class="row controls">${step>1&&!direct?'<button type="button" id="prev">Back</button>':''}<button class="primary" type="submit">${direct?'Save availability':step===4?(editing?'Save profile':'Publish profile'):'Continue'}</button></div><small>${memory?'Storage unavailable. Keep this tab open.':'Draft saved on this device.'}</small></form></div>`
+}
+function profile(id=arg){
+ const u=person(id),t=u?.tutor,owner=u&&me()?.id===id;
+ if(!t)return missing();
+ if(t.paused&&!owner)return empty('This tutor is on break.','Browse other available tutors.',btn('subjects','Browse subjects'));
+ const base='profile/'+enc(id);
+ return head(u.name,esc(schoolLabel(school(t.schoolId)))+' · Grade '+esc(t.grade))+
+ (owner?`<p><b>${t.paused?'Paused':'Live in this browser'}</b></p><div class="actions">${btn('edit','Edit profile',false)}<button id="pause">${t.paused?'Resume profile':'Pause profile'}</button>${link('signout','Sign out','link')}</div>`:'')+
+ `<p>${esc(t.bio)}</p><section><h2>Subjects</h2><p>${esc(payment(t))}${payment(t)==='Both'?' paid and service sessions':''}</p>`+
+ t.subjects.map(x=>item('subject/'+enc(x.subject),[x.subject,x.teacher,x.scoreOrGrade].filter(Boolean).map(esc).join(' · '))).join('')+
+ t.schoolClasses.filter(x=>!t.subjects.some(y=>y.subject===x.className)).map(x=>item('school/'+enc(t.schoolId),[x.className,x.teacher,x.grade].map(esc).join(' · '))).join('')+
+ '</section><section><div class="row"><h2>Availability</h2>'+(owner?btn('edit/availability','Change availability',false):'')+'</div><p>'+esc(summarize(t.slots)||'No weekly hours set.')+'</p>'+
+ (t.slots?.length?timetable(t.slots):'')+'</section><section class="actions">'+
+ (!t.paused&&t.slots?.length?btn('request/general/'+enc(t.subjects[0]?.subject||'')+'/'+enc(id),'Request a session'):'')+btn('projects','View projects',false)+'</section>'
+}
+function signInView(){
+ const accounts=people.filter(u=>u.tutor);
+ return head('Sign in','Local demo only. Anyone using this browser can select a saved profile. Use test details.')+
+ (accounts.length?accounts.map(u=>`<button type="button" class="plan" data-login="${esc(u.id)}">${esc(u.name)}<small>${esc(u.email)}</small></button>`).join(''):'<p>No profiles saved on this device.</p>')+btn('apply','Become a tutor',false)
+}
+function wireTutors(){
+ if(page==='signout'){
+  writeLocal(sessionKey,null);current=null;history.replaceState(null,'','#home');flash='Signed out on this device.';render();return
+ }
+ document.querySelectorAll('[data-login]').forEach(el=>el.onclick=()=>{current=el.dataset.login;writeLocal(sessionKey,current);location.hash='profile/'+enc(current)});
+ if($('#pause'))$('#pause').onclick=()=>{let t=me().tutor;t.paused=!t.paused;save('profile/'+enc(current),t.paused?'Hidden from tutor searches.':'Profile visible again.')};
+ if(['subject','school'].includes(page)){
+  const d=$('[name=day]'),h=$('[name=hour]');
+  if(d&&h)d.onchange=h.onchange=e=>{let n=e.target.name;history.replaceState(null,'','#'+page+'/'+enc(arg)+'/'+d.value+'/'+h.value);render();$('[name='+n+']').focus()}
+ }
+ let f=$('#wizard');if(!f)return;
+ const direct=page==='edit'&&arg==='availability';
+ function issue(s){$('#problem').textContent=s;$('#problem').focus()}
+ function refresh(){saveDraft();render()}
+ function available(){
+  $('#summary').textContent=summarize(draft.slots)||(draft.format==='text'&&draft.text?'Check the days and hours. Separate each day or group with a comma.':'No hours selected.');
+  saveDraft()
+ }
+ function toggleCourse(s){
+  let i=draft.courses.findIndex(x=>norm(x.subject)===norm(s));
+  if(i<0)draft.courses.push({subject:s,score:'',teacher:''});else draft.courses.splice(i,1);
+  $('#courses').innerHTML=courseFields();
+  f.querySelectorAll('[data-subject]').forEach(el=>el.setAttribute('aria-pressed',draft.courses.some(x=>x.subject===el.dataset.subject)));
+  saveDraft()
+ }
+ f.oninput=e=>{
+  let {name,value}=e.target;$('#problem').textContent='';
+  let m=name.match(/^(score|teacher)(\d+)$/);
+  if(m)draft.courses[m[2]][m[1]]=value;
+  else if(name==='text'){draft.text=value;draft.slots=parseWeek(value);available()}
+  else draft[name]=value;
+  saveDraft()
+ };
+ f.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const {subject,time,plan,format}=b.dataset;
+  if(b.id==='prev'){draft.step=--step;saveDraft();history.replaceState(null,'','#'+page+'/'+enc(arg)+'/'+step);render()}
+  if(subject)toggleCourse(subject);
+  if(b.id==='addClass'){
+   const custom=f.elements.custom.value.trim();
+   if(!custom)return issue('Enter a class name.');
+   if(draft.courses.some(x=>norm(x.subject)===norm(custom)))return issue('That class is already selected.');
+   draft.custom='';toggleCourse(custom);f.elements.custom.value='';$('#courses input:last-of-type')?.focus()
+  }
+  if(b.dataset.remove!==undefined)toggleCourse(draft.courses[+b.dataset.remove].subject);
+  if(time){
+   const selected=!draft.slots.includes(time);
+   draft.slots=selected?[...draft.slots,time]:draft.slots.filter(k=>k!==time);
+   b.setAttribute('aria-pressed',selected);b.textContent=selected?'✓':'';draft.text='';available()
+  }
+  if(format&&format!==draft.format){
+   draft.format=format;
+   if(format==='text'&&!draft.text)draft.text=sortTimes(draft.slots).map(describe).join(', ');
+   refresh()
+  }
+  if(plan){draft.plan=plan;f.querySelectorAll('[data-plan]').forEach(el=>el.setAttribute('aria-pressed',el===b));saveDraft()}
+ };
+ f.onsubmit=e=>{
+  e.preventDefault();
+  for(const el of f.querySelectorAll('input,textarea'))if(el.required&&!el.value.trim()){el.focus();return issue('Complete the required fields.')}
+  if(step===1){
+   let other=people.find(x=>norm(x.email)===norm(draft.email)&&x.id!==current);
+   if(other?.tutor)return issue('This email already has a profile. Sign in instead.');
+   if(other&&(page==='edit'||norm(other.name)!==norm(draft.name)))return issue('Check the name and email against your project membership.')
+  }
+  if(step===2&&f.elements.custom.value.trim())return issue('Tap Add class or clear the extra class field.');
+  if(step===2&&!draft.courses.length)return issue('Choose at least one subject or class.');
+  if(step===3&&!draft.slots.length)return issue('Select at least one available hour or enter a day and time.');
+  if(step===4&&!draft.plan)return issue('Choose paid, service hours, or both.');
+  if(step<4&&!direct){draft.step=step+1;saveDraft();location.hash=page+'/'+enc(arg)+'/'+draft.step;return}
+  let email=norm(draft.email),u=page==='edit'?me():people.find(x=>norm(x.email)===email);
+  if(page==='edit'&&!u||page!=='edit'&&u?.tutor)return issue('Sign in to edit your profile.');
+  if(!u){u={id:uid()};people.push(u)}
+  let t=u.tutor||{};
+  if(!direct){
+   u.name=draft.name.trim();u.email=email;
+   let schoolName=draft.school.trim(),s=schools.find(x=>[x.name,schoolLabel(x)].some(l=>norm(l)===norm(schoolName)));
+   if(!s){s={id:uid(),name:schoolName,city:'',state:'',status:'waitlist'};schools.push(s)}
+   t={...t,schoolId:s.id,grade:draft.grade.trim(),bio:draft.bio.trim(),plan:draft.plan,takesServiceSessions:draft.plan!=='Paid',
+   subjects:draft.courses.map(x=>({subject:x.subject,scoreOrGrade:x.score.trim(),teacher:x.teacher.trim()})),
+   schoolClasses:draft.courses.filter(x=>x.teacher.trim()).map(x=>({className:x.subject,teacher:x.teacher.trim(),grade:x.score.trim()}))}
+  }
+  if(direct){const pending=readLocal(draftKey+u.id);if(pending){for(let name of ['slots','text','format'])pending[name]=draft[name];writeLocal(draftKey+u.id,pending)}}
+  u.tutor={...t,slots:sortTimes(draft.slots),hoursPerWeek:draft.slots.length,availabilityText:draft.format==='text'?draft.text:''};
+  current=u.id;writeLocal(sessionKey,current);writeLocal(storageName,null);
+  save('profile/'+enc(current),direct?'Availability updated.':page==='edit'?'Profile updated.':'Your profile is live in this browser.')
+ }
+}
+
+render();
 </script></body></html>
