@@ -151,7 +151,7 @@ const site='https://000aar0n.github.io/tutoring-prototype/';
 const recovering=location.hash.includes('type=recovery');
 if(!window.supabase)main.innerHTML='<p role="alert">Unable to load sign-in. Check your internet connection and reload.</p>';
 const api=window.supabase.createClient('https://huhlezdkndqtacmnshth.supabase.co','sb_publishable_6DjEJjzRY62_BBsjPDmoXQ_sRObT7LD',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const teamNote='During testing, confirmation and reset emails can only go to Supabase project team members.';
+const teamNote='No confirmation needed. Use your own email and save your password. Public password reset emails aren’t available yet.';
 const privacy='Tutor profiles and weekly hours are public while active. Keep contact details out of public fields.';
 const schools=[],people=[],projects=[],person=id=>people.find(p=>p.id===id),school=id=>schools.find(s=>s.id===id),schoolLabel=s=>[s?.name,s?.city,s?.state].filter(Boolean).join(', '),norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
 let current=null,account=null,authUser=null,requests=[],waitlists=[],logs=[],draft,step,storageName,flash='',page,arg,mode,extra,dirty=false;
@@ -229,7 +229,7 @@ function signInView(){
  if(page==='reset'&&current)return head('Choose a new password')+form(password(),'Update password');
  if(page==='register')return head('Create an account',teamNote)+form(field('name','Name')+email+password()+field('role','I’m a',roles),'Create account')+link('apply','Sign up as a tutor','link');
  if(page==='confirm')return head('Check your email','Follow the confirmation link to activate your account. Then sign in to continue.')+btn('signin','Sign in');
- return head('Sign in',teamNote)+form(email+password(false),'Sign in')+'<div class="actions">'+link('forgot','Forgot password?','link')+link('register','Create an account','link')+link('apply','Become a tutor','link')+'</div>'
+ return head('Sign in',({request:'Sign in to send a request, choose a time and get a reply.',join:'Sign in to join the project and see its private schedule.',create:'Sign in to manage your project and invite members.','new-company':'Sign in to set company rates and invite tutors.',project:'Sign in as a member to see the private schedule.',signin:'Sign in to see your requests, profile and projects.'})[page]||'Sign in to keep your account and changes private.')+form(email+password(false),'Sign in')+'<div class="actions">'+link('forgot','Forgot password?','link')+link(page==='signin'?'register':'register/'+enc(location.hash.slice(1)),'Create an account','link')+link('apply','Become a tutor','link')+'</div>'
 }
 async function register(d){
  const data=await result(api.auth.signUp({email:d.email.trim(),password:d.password,options:{emailRedirectTo:site,data:{name:d.name.trim(),role:d.role,school:d.school||'',grade:d.grade||''}}}));
@@ -248,10 +248,11 @@ async function submitForm(e){
  const fd=new FormData(f),d=Object.fromEntries([...fd].map(([k,v])=>[k,k==='password'?v:v.trim()]));
  await guard(f.querySelector('button.primary'),async()=>{if(Object.entries(d).some(([k,v])=>['school','name','subject','teacher','when','project','organization','companyName'].includes(k)&&unsafe(v)))throw Error('Remove addresses and contact details.')
  let dest='account',message='Saved.';
+ const next=/^(request|join|create|project|new-company|report|inbox|admin|invites|block)(\/|$)/.test(arg)?arg:'';
  if(page==='forgot'){await result(api.auth.resetPasswordForEmail(d.email,{redirectTo:site}));return go('signin','If an account exists, check your email for the reset link.')}
  if(page==='reset'&&current){await result(api.auth.updateUser({password:d.password}));message='Password updated.'}
- else if(page==='register'){if(!await register(d))return;dest=d.role==='tutor'?'apply':'account';message='Account created.'}
- else if(!current){await result(api.auth.signInWithPassword({email:d.email,password:d.password}));await sync();return go(account.role==='tutor'&&!me()?'apply':'account','Signed in.')}
+ else if(page==='register'){if(!await register(d))return;dest=next||(d.role==='tutor'?'apply':'account');message='Account created.'}
+ else if(!current){await result(api.auth.signInWithPassword({email:d.email,password:d.password}));await sync();return go(!['signin','register','reset','signout'].includes(page)?location.hash.slice(1):next||(account.role==='tutor'&&!me()?'apply':'account'),'Signed in.')}
  else if(page==='meeting'){await saveMeeting();dest='profile/'+current;message='Meeting options saved.'}else if(['new-company','company-settings','leave'].includes(page))return submitCompany();
  else if(page==='settings'){await result(api.from('profiles').update({name:d.name,role:d.role}).eq('id',current))}
  else if(page==='hours'){await result(api.from('service_hours').insert({minutes:+d.minutes,service_date:d.day}));message='Time logged as self-reported.'}
@@ -297,7 +298,7 @@ const head=(h,p='')=>`<h1>${esc(h)}</h1>${p?`<p class="lead">${p}</p>`:''}`;
 const empty=(h,p,a)=>`<div class="empty"><h2>${h}</h2><p>${p}</p><div class="actions">${a}</div></div>`;
 function directory(q='',isSchool=page==='schools'){
 const t=norm(q), aliases=['calc ab','calc bc','bio','chem','physics','apush','world','lang','lit','psych','stats','cs','econ'];
-if(isSchool)return schools.filter(s=>norm(schoolLabel(s)).includes(t)).map(s=>item('school/'+enc(s.id),`<span>${esc(schoolLabel(s))}<small>${s.status==='live'?'View classes':'Waitlist'}</small></span>`)).join('')+empty(t?'Don’t see your school?':'Is your school missing?','Join the waitlist or be the first tutor at your school.',btn('request/school/'+enc(q),'Join the waitlist')+btn('apply/'+enc(q),'Be the first tutor at your school',false));
+if(isSchool){const matches=schools.filter(s=>norm(schoolLabel(s)).includes(t));return matches.map(s=>item('school/'+enc(s.id),`<span>${esc(schoolLabel(s))}<small>${s.status==='live'?'View classes':'Waitlist'}</small></span>`)).join('')+empty(t&&!matches.length?'No matching schools':t?'Don’t see your school?':'Is your school missing?','Join the waitlist or be the first tutor at your school.',btn('request/school/'+enc(q),'Join the waitlist')+btn('apply/'+enc(q),'Be the first tutor at your school',false))}
 let custom=[...new Set(people.filter(x=>x.tutor&&!x.tutor.paused).flatMap(x=>x.tutor.subjects.map(y=>y.subject)).filter(x=>!subjects.includes(x)))];let lists=Object.entries({...catalog,'Other classes':custom}).map(([k,arr])=>{let matches=arr.filter(s=>norm(s+' '+(aliases[subjects.indexOf(s)]||'')).includes(t.replace(/^ap /,''))&&(!t.startsWith('ap ')||s.startsWith('AP')));return matches.length?`<div><h2>${k}</h2>${matches.map(s=>item('subject/'+enc(s),esc(s))).join('')}</div>`:''}).join('');
 return lists?`<div class="split">${lists}</div>`:empty('No matching subjects','Try a shorter search or tell us what you want to study.',btn('request','Request a session'))}
 function browse(){let s=page==='schools';return head(s?'Your tutor had your teacher.':'General subjects',s?'Search by school or city.':'Meet online or in person.')+btn('find','Find tutors by location',false)+`<label>${s?'School or city':'Subject'}<input id="search" type="search" name="search" autocomplete="off" placeholder="${s?'Enter a school or city…':'Try AP Biology or SAT Math…'}" value="${esc(arg)}"></label><div id="results" aria-live="polite">${directory(arg)}</div>`}
@@ -808,7 +809,7 @@ function apply(){
  step=page==='rates'?4:editing&&arg==='availability'?3:editing&&arg==='details'?1:draft.step;
  const direct=page==='rates'||editing&&arg==='availability';
  let title=['Your details','What can you tutor?','When are you free?','How do you tutor?'][step-1];
- let content=step===1?field('name','Name','text',draft.name)+(current?'':field('email','Email','email',draft.email)+password())+field('school','School','text',draft.school)+field('grade','Grade','text',draft.grade)+(editing?field('bio','Short bio (optional)','area',draft.bio,true):''):step===2?coursework():step===3?availability():
+ let content=step===1?field('name','Name','text',draft.name)+(current?'':field('email','Email','email',draft.email)+password())+field('school','School','text',draft.school)+field('grade','Current grade',[['','Choose your grade'],['9','9th grade (freshman)'],['10','10th grade (sophomore)'],['11','11th grade (junior)'],['12','12th grade (senior)'],['College','College'],['Other','Other']],draft.grade)+(editing?field('bio','Short bio (optional)','area',draft.bio,true):''):step===2?coursework():step===3?availability():
  pricingStep()+(page==='rates'?'':signupMeeting());
  return `<div class="wizard">${direct?back('profile/'+enc(current),'My profile'):`<div class="row"><b>${editing?'Edit profile':'Become a tutor'}</b><span>Step ${step} of 4</span></div><progress value="${step}" max="4" aria-label="Signup progress"></progress>`}<h1>${title}</h1>${step===1?localNotice+(current?'':'<p class="notice">'+teamNote+'</p>'):''}<form method="post" id="wizard">${content}<div class="error" role="alert" tabindex="-1" id="problem"></div><div class="row controls">${step>1&&!direct?'<button type="button" id="prev">Back</button>':''}<button class="primary" type="submit">${page==='rates'?'Save pricing':direct?'Save availability':step===4?(editing?'Save profile':'Publish profile'):'Continue'}</button></div><small id="draftStatus">${current?"Drafts save to your account.":"Sign up to save your draft."}</small></form></div>`
 }
